@@ -666,7 +666,7 @@ const CHIP_OVR = {
   array: {spec: '250 sites at 2 m; each a narrow 0.3 nm grating at 1555 nm (static) + a broad 1 nm grating at 1546 nm (vibration), R = −40 dB', buy: 7000, what: 'The sensors: each site carries two gratings a few millimetres apart. The narrow one near 1555 nm is read by the swept laser for static strain and temperature; the broad one at 1546 nm sits under the chip’s line for vibration.'},
   dig: {spec: '≥ 500 MSa/s, 4 channels preferred (I and Q in vibration mode)'}
 };
-const S = {chip: 'on', route: 'swept', edfa: 'buy', build: new Set(['mzi', 'aom', 'pr', 'trig', 'laser', 'pump', 'hv', 'preamp', 'bal']), sel: 'chip', play: !matchMedia('(prefers-reduced-motion: reduce)').matches};
+const S = {chip: 'off', route: 'swept', edfa: 'buy', build: new Set(['mzi', 'aom', 'pr', 'trig', 'laser', 'pump', 'hv', 'preamp', 'bal']), sel: 'laser', play: !matchMedia('(prefers-reduced-motion: reduce)').matches};
 const chipOn = () => S.chip === 'on';
 const part = id => { let p = id === 'laser' ? Object.assign({id: 'laser'}, LASERS[S.route]) : (PARTS.find(q => q.id === id) || CHIP.find(q => q.id === id)); const o = chipOn() && CHIP_OVR[id === 'laser' ? 'laser_' + S.route : id]; return o ? Object.assign({}, p, o) : p; };
 const isBuilt = id => !!part(id).diy && S.build.has(id);
@@ -997,7 +997,7 @@ document.getElementById('tover').addEventListener('click', () => { goal = V(0, 0
 document.querySelector('.stage').addEventListener('keydown', e => { if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } });
 fig.tabIndex = 0; fig.setAttribute('aria-label', '3D bench: arrow keys step through the parts');
 controls.addEventListener('start', () => { camGoal = null; });
-select('chip');
+select('laser');
 frame();
 }
 </script>
