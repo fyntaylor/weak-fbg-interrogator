@@ -181,15 +181,10 @@ select{font:500 15px Geist,system-ui,sans-serif;color:var(--ink);background:var(
 table.bomt tr.grp td{font-weight:600;font-size:16px;padding-top:20px;border-bottom:2px solid var(--ink)}
 table.bomt tr.ph td{background:var(--panel);font-weight:600}
 table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px}
-.tabs{display:flex;gap:6px;padding:14px max(4vw,16px) 0;border-bottom:1px solid var(--rule);background:var(--bg)}
-.tabs button{border-radius:8px 8px 0 0;border-bottom:0;min-height:44px}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #bomcfg{font-weight:600}
 </style>
 </head>
 <body>
-<div class="tabs" role="tablist" aria-label="Plan"><button type="button" role="tab" id="tabbtn-poc" data-tab="poc" aria-selected="true" aria-controls="tab-poc">Proof of concept</button><button type="button" role="tab" id="tabbtn-v1" data-tab="v1" aria-selected="false" aria-controls="tab-v1" tabindex="-1">v1 plan</button></div>
-<div id="tab-poc" role="tabpanel" aria-labelledby="tabbtn-poc">
 <div class="band">
   <h1>Weak-FBG interrogator: a deep dive</h1>
   <p class="lede">A swept laser fires one short pulse per wavelength step; each weak grating answers in its own time slot; stacking the slots gives one spectrum per grating, and its peak shift is strain or temperature. Dr. Lu’s chip adds a vibration mode on the same array. Drag to orbit, or press Start tour under the bench to walk every part in signal-path order with its specs and the reason for each. Orange parts can be built by an electrical engineering student; the bill of materials at the end follows your choices.</p>
@@ -236,7 +231,7 @@ table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-
   </div>
 </div>
 <nav class="toc band" aria-label="Sections"><div class="scroll">
-<a href="#p1">1 Weak FBG</a><a href="#fbg">Gratings</a><a href="#rules">Limits</a><a href="#sensitivity">Sensitivity</a><a href="#methods">Read-out methods</a><a href="#timing">TDM</a><a href="#budget">Link budget</a><a href="#pipeline">Processing</a><a href="#accuracy">Accuracy</a><a href="#luchip">Vibration mode</a><a href="#calibration">Calibration</a><a href="#p2">2 Design</a><a href="#compare">vs BOTDR</a><a href="#p3">3 Parts</a><a href="#faq">4 FAQ</a><a href="#sources">Sources</a><a href="#bom">5 BOM</a><a href="#v1">v1 plan →</a>
+<a href="#p1">1 Weak FBG</a><a href="#fbg">Gratings</a><a href="#rules">Limits</a><a href="#sensitivity">Sensitivity</a><a href="#methods">Read-out methods</a><a href="#timing">TDM</a><a href="#budget">Link budget</a><a href="#pipeline">Processing</a><a href="#accuracy">Accuracy</a><a href="#luchip">Vibration mode</a><a href="#calibration">Calibration</a><a href="#p2">2 Design</a><a href="#compare">vs BOTDR</a><a href="#team">Team</a><a href="#p3">3 Parts</a><a href="#faq">4 FAQ</a><a href="#sources">Sources</a><a href="#bom">5 BOM</a>
 </div></nav><main class="doc band"><div id="p1"></div><div class="parthead"><span>Part 1</span><h2>Weak fibre Bragg gratings, from physics to read-out</h2><p>Enough depth to explain every number in the design.</p></div>
 <section id="fbg">
 <h2>What a Bragg grating is: a mirror for one colour</h2>
@@ -500,7 +495,41 @@ table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-
 <tbody><tr><td>Sweep nonlinearity or mode hops</td><td>Fringes sampled every pulse; mode-hop-free spec</td><td>Fringe spacing jumps</td></tr><tr><td>Rayleigh beating above estimate</td><td>Measure in week 1; adjust R</td><td>Ripple that moves with temperature</td></tr><tr><td>Too many gratings for chosen R</td><td>Hold N·R ≤ 0.1 when ordering</td><td>Downstream peaks shrink or split</td></tr><tr><td>Pulse leakage on a big array</td><td>AOM cascade; AOM-off background</td><td>Floor rises with N</td></tr><tr><td>Home-built part becomes the bottleneck</td><td>Buy first, build in parallel, swap in</td><td>Student build slips past 4 weeks</td></tr><tr><td>AOM pulse longer than the slot</td><td>Measure pulse shape in week 1; faster AOM, SOA gate or 3 m spacing</td><td>Neighbouring slots bleed together</td></tr><tr><td>Array fibre lead time</td><td>Order in week 1</td><td>—</td></tr></tbody></table></div>
 <ul class="open"><li>Grating spacing: 2 m (needs a ≤ 5 ns-rise AOM or an SOA gate) or 3 m (works with the current 10 ns-rise AOM)?</li><li>Array spec to quote: count, spacing, R, centre λ, FWHM, coating.</li><li>Keep the ORION and coherent receiver for a vibration mode on the same array?</li><li>Strain-free reference grating string in every field cable?</li></ul>
 <p class="small">Figures are projections and order-of-magnitude prices carried over from the system design doc; none are measured on hardware.</p>
-</section><div id="p3"></div><div class="parthead"><span>Part 3</span><h2>Parts deep dive</h2><p>For each of the 21 parts: the physics, the specs that matter, options to buy, how to build the buildable ones, and how to test them.</p></div><section id="parts" class="wide">
+</section><section id="team">
+<h2>Team: two students and a supervisor for static mode, part-time help for the chip</h2>
+<p>The weak-FBG build drops the BOTDR’s 10 GHz receiver and RF chain, so it needs one fewer specialist: optics, and analogue electronics with FPGA work, cover it, with signal processing in Python shared between them. Student-week figures are the build estimates from the parts table above.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>Load</th><th>Owns</th><th>Student builds</th><th>Look for</th></tr></thead>
+<tbody>
+<tr><td><b>Supervisor / principal investigator</b></td><td>Part-time</td><td>Array spec and order, laser-safety sign-off, high-voltage sign-off, design reviews, the link to Dr. Lu’s group</td><td>—</td><td>Fibre-sensing experience</td></tr>
+<tr><td><b>Optics and fibre student</b></td><td>Full-time</td><td>The bench and laser safety; swept laser, couplers, HCN cell, bought EDFA, band-pass filter, AOM optics, circulator; array acceptance and splicing; calibration runs</td><td>Sweep reference interferometer, ~2 weeks</td><td>Fusion splicing, connector care, optical test gear (power meter, OSA)</td></tr>
+<tr><td><b>Electronics and FPGA student</b></td><td>Full-time</td><td>Photoreceiver board, AOM RF driver, FPGA timing board, digitiser set-up</td><td>Photoreceiver ~3, AOM driver ~4, timing board ~2: ~9 weeks</td><td>PCB layout at 200 MHz, RF basics, Verilog or VHDL</td></tr>
+<tr><td><b>Signal processing (Python)</b></td><td>Shared, or a third part-time student</td><td>Simulator, processing pipeline, peak fitting, calibration fits, plots and reports</td><td>—</td><td>NumPy and SciPy, signal-processing coursework</td></tr>
+</tbody></table></div>
+<h3 class="sub">Adding Dr. Lu’s chip (vibration mode)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>Load</th><th>Owns</th><th>Student builds</th></tr></thead>
+<tbody>
+<tr><td><b>Electronics and FPGA student</b> (as above)</td><td>+ ~6 weeks</td><td>Pump current driver and TEC, electrode bias supply (high voltage, supervisor sign-off)</td><td>Pump driver ~3, bias supply ~3</td></tr>
+<tr><td><b>Optics and fibre student</b> (as above)</td><td>+ ~4 weeks</td><td>Seed pre-amplifier, LO arm, source switch, return splitter</td><td>Pre-amplifier ~4</td></tr>
+<tr><td><b>Coherent-detection helper</b>, ideally from the BOTDR team</td><td>Part-time</td><td>Balanced receiver, LO polarisation, I/Q phase recovery</td><td>Balanced receiver ~3</td></tr>
+<tr><td><b>Dr. Lu’s group</b></td><td>Collaboration</td><td>The chip, its coupling stage, exact wavelength for the D gratings, noise data</td><td>—</td></tr>
+</tbody></table></div>
+<h3 class="sub">Who does what, and when</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Weeks</th><th>Optics and fibre</th><th>Electronics and FPGA</th><th>Signal processing</th></tr></thead>
+<tbody>
+<tr><td>1–2</td><td>Laser-safety training; order the array, AOM, laser, EDFA, HCN cell</td><td>Receiver schematic; Arty board bring-up</td><td>Simulator with known shifts, shadowing and noise</td></tr>
+<tr><td>3–6</td><td>Bench layout; sweep reference built and tested on the HCN lines</td><td>Receiver board out and back; FPGA timing outputs on a scope</td><td>Pipeline recovers simulated shifts</td></tr>
+<tr><td>6–10</td><td>AOM pulse shape and extinction; first traces on a short test fibre</td><td>AOM RF driver into a 50 Ω load, then the AOM</td><td>Wavelength tagging from recorded fringe and HCN traces</td></tr>
+<tr><td>10–16</td><td>Array arrives: slot map, first sweep, heat one grating</td><td>Timing locked to the digitiser; receiver respin if needed</td><td>First static result; accuracy against the budget</td></tr>
+<tr><td>16+</td><td>Calibration, 72 h stability; chip-mode optics</td><td>Chip-mode drivers</td><td>Calibration fits; phase processing for chip mode</td></tr>
+</tbody></table></div>
+<h3 class="sub">Support outside the team</h3>
+<ul><li><b>Lab or departmental laser-safety officer:</b> the EDFA output is Class 3B.</li><li><b>Machine shop:</b> the insulated interferometer box, enclosures, the high-voltage box with its interlock.</li><li><b>Grating-array supplier:</b> quote and lead time; order in week 1.</li><li><b>Whoever lends the digitiser:</b> the budget assumes a borrowed scope with segmented memory.</li></ul>
+<p class="small">Week ranges are estimates that follow the parts lead times; the first static result lands around week 12–16, as in the comparison above.</p>
+</section>
+<div id="p3"></div><div class="parthead"><span>Part 3</span><h2>Parts deep dive</h2><p>For each of the 21 parts: the physics, the specs that matter, options to buy, how to build the buildable ones, and how to test them.</p></div><section id="parts" class="wide">
 <h2>Every part: what it does, how it works, what to buy or build</h2>
 <p>Numbers match the bench pins and the parts table. Prices are order-of-magnitude estimates in CAD; get quotes. Product names are starting points to check against current datasheets.</p>
 <nav class="pchips" aria-label="Parts"><a href="#part-laser"><span class="num">1</span>Swept laser</a><a href="#part-tap"><span class="num">2</span>Couplers</a><a href="#part-hcn"><span class="num">3</span>HCN gas cell + detector</a><a href="#part-mzi"><span class="num">4</span>Sweep reference interferometer</a><a href="#part-aom"><span class="num">5</span>AOM + RF driver</a><a href="#part-edfa"><span class="num">6</span>EDFA</a><a href="#part-filter"><span class="num">7</span>Band-pass filter</a><a href="#part-circ"><span class="num">8</span>Circulator</a><a href="#part-array"><span class="num">9</span>Weak-FBG array</a><a href="#part-pr"><span class="num">10</span>Photoreceiver (static mode)</a><a href="#part-dig"><span class="num">11</span>Digitiser</a><a href="#part-trig"><span class="num">12</span>Trigger / timing board</a><a href="#part-pc"><span class="num">13</span>Host PC and software</a><a href="#part-chip"><span class="num">14</span>Dr. Lu&rsquo;s microlaser</a><a href="#part-pump"><span class="num">15</span>Pump laser, WDM + isolator</a><a href="#part-hv"><span class="num">16</span>Electrode bias supply</a><a href="#part-preamp"><span class="num">17</span>Seed pre-amplifier</a><a href="#part-loarm"><span class="num">18</span>90/10 split + LO arm</a><a href="#part-osw"><span class="num">19</span>Source switch + return splitter (chip mode)</a><a href="#part-bal"><span class="num">20</span>Balanced receiver, 400 MHz</a><a href="#part-iq"><span class="num">21</span>I/Q demodulator</a></nav>
@@ -594,344 +623,7 @@ table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-
 <div class="scroll"><table class="bomt"><thead><tr><th class="n">#</th><th>Item and spec</th><th class="hide-s">Supplier or class</th><th class="n">Qty</th><th class="n">Unit</th><th class="n">Extended</th><th class="hide-s">Notes</th></tr></thead><tbody id="bomrows"></tbody></table></div>
 <p class="small">CAD, order-of-magnitude estimates from the parts deep dive; supplier names are a starting class, not a quote. The parts subtotal equals the budget readout at the top. Student-build lines assume lab access to a fusion splicer, an OSA and a scope. Copy for a spreadsheet pastes into Excel or Google Sheets with one column per field.</p>
 </section></main>
-</div>
-<div id="tab-v1" role="tabpanel" aria-labelledby="tabbtn-v1" hidden>
-<div class="band" id="v1">
-  <h1>Weak-FBG interrogator v1: a rough plan</h1>
-  <p class="lede">What comes after the proof of concept: the same swept-laser time-division design stretched to 5 km and 2,500 gratings, moved off the bench into a rack instrument that runs unattended, and taken through a 30-day field trial. Dr. Lu’s chip becomes the vibration mode once a pigtailed package exists. Figures are projections and order-of-magnitude CAD estimates carried over from the system design; the PoC results decide every open choice below.</p>
-  <div class="bomsum" style="margin-top:20px;max-width:1240px">
-    <div><small>Range</small><b>5 km</b></div>
-    <div><small>Gratings</small><b>2,500 at 2 m</b></div>
-    <div><small>Static, 0.5 s (projected)</small><b>±2.2 µε · ±0.26 °C</b></div>
-    <div><small>Vibration (with chip)</small><b>10 kHz band</b></div>
-    <div><small>Schedule after the PoC gate</small><b>~13 months</b></div>
-    <div class="gt"><small>Static v1, with 20% contingency</small><b>~$122,000</b></div>
-  </div>
-</div>
-<nav class="toc band" aria-label="v1 sections"><div class="scroll">
-<a href="#v1-goals">1 Targets</a><a href="#v1-gate">Entry gate</a><a href="#v1-carry">Carry-over</a><a href="#v1-arch">2 Architecture</a><a href="#v1-link">Link budget</a><a href="#v1-timing">Timing and data</a><a href="#v1-accuracy">Accuracy</a><a href="#v1-chip">Vibration mode</a><a href="#v1-parts">3 Parts</a><a href="#v1-field">4 Field</a><a href="#v1-safety">Safety</a><a href="#v1-software">Software</a><a href="#v1-verify">Verification</a><a href="#v1-plan">5 Schedule</a><a href="#v1-team">Team</a><a href="#v1-cost">Budget</a><a href="#v1-risks">Risks</a><a href="#v1-faq">FAQ</a><a href="#v1-sources">Sources</a>
-</div></nav>
-<main class="doc band">
-<div class="parthead"><span>Part 1</span><h2>What v1 has to do, and what it inherits</h2><p>Targets, the gate the PoC must pass first, and which PoC parts survive.</p></div>
-<section id="v1-goals">
-<h2>Targets: ten times the fibre, ten times the gratings, no one at the bench</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Parameter</th><th>PoC</th><th>v1</th><th>Why it changes</th></tr></thead>
-<tbody>
-<tr><td>Range</td><td>500 m</td><td>5 km</td><td>The full design target; 49 µs round trip</td></tr>
-<tr><td>Gratings</td><td>250 at 2 m, −40 dB</td><td>2,500 at 2 m, −45 dB (or 1,667 at 3 m, −42 dB)</td><td>N · R ≤ 0.1 caps reflectivity as the count grows</td></tr>
-<tr><td>Peak launch</td><td>+13 dBm</td><td>+20 dBm</td><td>Weaker gratings and 2 dB more fibre loss</td></tr>
-<tr><td>Pulse rate</td><td>up to 200 kHz</td><td>20 kHz</td><td>One pulse in flight at a time on 5 km</td></tr>
-<tr><td>Leakage control</td><td>1 AOM, 50 dB</td><td>2 AOMs in cascade, ≥ 60 dB</td><td>CW leak reflects off all 2,500 gratings at once</td></tr>
-<tr class="sum"><td>Static accuracy, 0.5 s</td><td>±2.2 µε projected</td><td>±2.2 µε, ±0.26 °C, verified over 0–40 °C room temperature</td><td>v1 must hold the number outside the lab</td></tr>
-<tr><td>Vibration mode</td><td>100 kHz band on 500 m, hand-set polarisation</td><td>10 kHz band on 5 km, polarisation-diversity receiver</td><td>No paddles to touch in the field</td></tr>
-<tr><td>Form</td><td>Optical bench, borrowed scope, PC</td><td>19-inch rack instrument, embedded acquisition, network output</td><td>Unattended operation</td></tr>
-<tr><td>Power</td><td>~100 W (bench)</td><td>≤ 100 W from mains or 24 V DC</td><td>Development boards; ~25 W needs custom electronics in v2</td></tr>
-<tr><td>Laser safety</td><td>Class 3B on an interlocked bench</td><td>Automatic power reduction on a fibre break</td><td>Fibre leaves the lab</td></tr>
-<tr><td>Operation</td><td>Attended sessions</td><td>Months unattended, remote updates, self-recovery after power loss</td><td>Field trial</td></tr>
-</tbody></table></div>
-</section>
-<section id="v1-gate">
-<h2>Entry gate: what the PoC must prove before v1 money is spent</h2>
-<p>Most of the v1 budget is the 5 km array and the rack optics. Neither should be ordered until the bench shows the method works at the numbers v1 depends on.</p>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Criterion</th><th>Pass</th><th>If it fails</th></tr></thead>
-<tbody>
-<tr><td>Echoes separate at the chosen spacing</td><td>Every slot holds one echo; neighbours ≤ −30 dB</td><td>Faster AOM, SOA gate, or 3 m spacing for v1</td></tr>
-<tr><td>Static precision</td><td>σλ ≤ 3 pm at 0.5 s on all 250 gratings</td><td>Find the dominant term before scaling up</td></tr>
-<tr><td>Crosstalk</td><td>Strained grating’s neighbours move &lt; 0.5 pm</td><td>Revisit gating and pulse shape</td></tr>
-<tr><td>Rayleigh beating</td><td>Measured ≤ 1.5 pm, or understood</td><td>Lower N, higher R, or broaden the source</td></tr>
-<tr><td>Wavelength reference</td><td>HCN + interferometer residual &lt; 0.5 pm</td><td>Faraday-mirror Michelson before v1</td></tr>
-<tr><td>Stability</td><td>72 h Allan floor &lt; 2.5 pm</td><td>Thermal work on the reference arm</td></tr>
-<tr><td>Array supply</td><td>Written quote for 2,500 at −45 dB, with lead time</td><td>Second supplier or research-group array</td></tr>
-<tr><td>Chip mode (optional for the gate)</td><td>≤ 10 mrad per shot; D-grating lock holds 1 h</td><td>v1 ships static-only; chip mode follows</td></tr>
-</tbody></table></div>
-</section>
-<section id="v1-carry">
-<h2>Carry-over: the method stays, the packaging and scale change</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Subsystem</th><th>PoC</th><th>v1</th><th>Action</th></tr></thead>
-<tbody>
-<tr><td>Swept laser</td><td>Lab tunable laser, borrowed or bought</td><td>OEM swept module inside the chassis</td><td><b class="tag r">Replace</b></td></tr>
-<tr><td>HCN cell</td><td>Edmund #72-200 + bought detector</td><td>Same cell, detector moves onto the receiver board</td><td><b class="tag k">Keep</b></td></tr>
-<tr><td>Sweep reference</td><td>Loose-parts Mach–Zehnder in a foam box</td><td>Same design, potted and temperature-controlled</td><td><b class="tag c">Harden</b></td></tr>
-<tr><td>EDFA</td><td>Bought, +17 dBm CW ahead of the AOM</td><td>Bought booster, +27 dBm CW ahead of the AOMs</td><td><b class="tag c">Upgrade</b></td></tr>
-<tr><td>AOM</td><td>1 AOM, student-built RF driver</td><td>2 AOMs in cascade, RF made by the RFSoC</td><td><b class="tag a">Add</b></td></tr>
-<tr><td>Photoreceiver</td><td>Student board, rev 1</td><td>Rev 2 with the three reference detectors on one board</td><td><b class="tag c">Change</b></td></tr>
-<tr><td>Digitiser + timing + I/Q</td><td>Borrowed scope, Arty FPGA, ADL5387</td><td>One RFSoC 4x2 board</td><td><b class="tag r">Replace</b></td></tr>
-<tr><td>Processing</td><td>Python on stored captures</td><td>Gating and stacking in FPGA logic, peak fits on the ARM cores</td><td><b class="tag c">Move</b></td></tr>
-<tr><td>Sensing fibre</td><td>500 m spool on the bench</td><td>5 km field cable with a reference string</td><td><b class="tag r">Replace</b></td></tr>
-<tr><td>Simulator</td><td>Python</td><td>Same, now the regression test for the firmware</td><td><b class="tag k">Keep</b></td></tr>
-</tbody></table></div>
-</section>
 
-<div class="parthead"><span>Part 2</span><h2>The v1 design</h2><p>Architecture, budgets and the vibration path at 5 km.</p></div>
-<section id="v1-arch" class="wide">
-<h2>Architecture: one rack, one acquisition board, two AOMs</h2>
-<div class="scroll"><svg class="timing" viewBox="0 0 1080 400" role="img" aria-label="v1 block diagram: swept laser, tap to wavelength references, booster EDFA, filter, two AOMs, circulator to the 5 km field array, receiver board into the RFSoC, which drives the AOMs and steps the laser; chip-mode front end joins through a switch">
-<rect x="20" y="40" width="120" height="56" rx="8" class="mzd"/><text x="80" y="66" text-anchor="middle" class="s">OEM swept laser</text><text x="80" y="84" text-anchor="middle" class="q">1549–1561 nm</text>
-<rect x="190" y="50" width="80" height="36" rx="6" class="mzd"/><text x="230" y="73" text-anchor="middle" class="q">1×2 switch</text>
-<rect x="310" y="50" width="70" height="36" rx="6" class="mzd"/><text x="345" y="73" text-anchor="middle" class="q">90/10</text>
-<rect x="420" y="40" width="120" height="56" rx="8" class="mzd"/><text x="480" y="66" text-anchor="middle" class="s">Booster EDFA</text><text x="480" y="84" text-anchor="middle" class="q">+27 dBm CW</text>
-<rect x="575" y="50" width="70" height="36" rx="6" class="mzd"/><text x="610" y="73" text-anchor="middle" class="q">band-pass</text>
-<rect x="680" y="40" width="80" height="56" rx="8" class="mzd"/><text x="720" y="73" text-anchor="middle" class="s">AOM 1</text>
-<rect x="790" y="40" width="80" height="56" rx="8" class="mzd"/><text x="830" y="73" text-anchor="middle" class="s">AOM 2</text>
-<circle cx="945" cy="68" r="26" class="mzd"/><text x="945" y="73" text-anchor="middle" class="q">circ.</text>
-<path class="mzf" d="M140 68H190M270 68H310M380 68H420M540 68H575M645 68H680M760 68H790M870 68H919M971 68H1010V150"/>
-<path class="mzl" d="M140 68H919M971 68H1010V150"/>
-<rect x="965" y="150" width="100" height="60" rx="8" class="mzd" stroke-dasharray="5 4"/><text x="1015" y="176" text-anchor="middle" class="s">5 km array</text><text x="1015" y="194" text-anchor="middle" class="q">2,500 + ref string</text>
-<path class="mzf" d="M345 86V150M945 94V250H700"/>
-<rect x="250" y="150" width="90" height="40" rx="6" class="mzd"/><text x="295" y="175" text-anchor="middle" class="q">HCN cell</text>
-<rect x="360" y="150" width="120" height="40" rx="6" class="mzd"/><text x="420" y="175" text-anchor="middle" class="q">MZI, 1.6 m, TEC</text>
-<path class="mzf" d="M345 150V140H295V150M345 140H420V150M295 190V230H500M420 190V230"/>
-<rect x="500" y="210" width="200" height="60" rx="8" class="mzd"/><text x="600" y="236" text-anchor="middle" class="s">Receiver board rev 2</text><text x="600" y="254" text-anchor="middle" class="q">signal + 2 reference detectors</text>
-<rect x="420" y="310" width="320" height="64" rx="10" class="mzd"/><text x="580" y="338" text-anchor="middle" class="s">RFSoC 4x2: ADCs, DACs, FPGA, ARM</text><text x="580" y="358" text-anchor="middle" class="q">gate · tag λ · stack · fit · network</text>
-<path class="mzr" d="M600 270V310M730 310V96M740 342H830V96M420 342H30V96"/>
-<text x="838" y="130" class="q">200 MHz RF, gated</text><text x="40" y="300" class="q">sweep step / trigger</text>
-<rect x="880" y="300" width="110" height="36" rx="6" class="mzd" stroke-dasharray="4 3"/><text x="935" y="323" text-anchor="middle" class="q">10 MHz OCXO</text>
-<rect x="50" y="170" width="180" height="64" rx="8" class="mzd" stroke-dasharray="5 4"/><text x="140" y="196" text-anchor="middle" class="s">Chip front end</text><text x="140" y="214" text-anchor="middle" class="q">pump · chip · pre-amp · LO</text>
-<path class="mzf" d="M140 170V130H230V86" stroke-dasharray="6 5"/>
-<rect x="860" y="230" width="190" height="40" rx="6" class="mzd" stroke-dasharray="5 4"/><text x="955" y="255" text-anchor="middle" class="q">pol-diversity receiver</text>
-<g class="mzt"><circle cx="80" cy="24" r="12"/><text x="80" y="28.5" text-anchor="middle">1</text></g><g class="mzt"><circle cx="480" cy="24" r="12"/><text x="480" y="28.5" text-anchor="middle">3</text></g><g class="mzt"><circle cx="775" cy="24" r="12"/><text x="775" y="28.5" text-anchor="middle">2</text></g><g class="mzt"><circle cx="360" cy="214" r="12"/><text x="360" y="218.5" text-anchor="middle">4</text></g><g class="mzt"><circle cx="720" cy="214" r="12"/><text x="720" y="218.5" text-anchor="middle">5</text></g><g class="mzt"><circle cx="400" cy="342" r="12"/><text x="400" y="346.5" text-anchor="middle">6</text></g><g class="mzt"><circle cx="1050" cy="132" r="12"/><text x="1050" y="136.5" text-anchor="middle">8</text></g><g class="mzt"><circle cx="244" cy="186" r="12"/><text x="244" y="190.5" text-anchor="middle">11</text></g>
-</svg></div>
-<p class="small">Yellow: fibre. Violet: RF and control. Dashed boxes: field cable and the optional chip-mode path. Numbers match the part cards in Part 3.</p>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Decision</th><th>Chosen for the plan</th><th>Alternative</th><th>Decide by</th></tr></thead>
-<tbody>
-<tr><td>Where the booster sits</td><td>CW ahead of both AOMs, as in the PoC: the AOMs gate its ASE, gain stays steady</td><td>Between the AOMs (BOTDR v1 style): lower average power through AOM 1, but pulsed gain and more ASE to block</td><td>AOM optical power rating, month 1</td></tr>
-<tr><td>Grating spacing</td><td>2 m if the PoC pulse fits a 19.6 ns slot</td><td>3 m with the 10 ns-rise AOMs: 1,667 gratings at −42 dB</td><td>PoC gate</td></tr>
-<tr><td>Acquisition</td><td>RFSoC 4x2: one board replaces scope, FPGA timing board, synthesisers and the I/Q chip</td><td>AlazarTech card in an industrial PC; easier software, ~$20,000, more power</td><td>Month 1</td></tr>
-<tr><td>Frequency shift</td><td>+200 MHz then +200 MHz: 400 MHz net, so chip-mode beats sit at 400 MHz and are sampled directly</td><td>Second AOM in the −1 order: net 0, but no beat to demodulate</td><td>With the chip-mode design</td></tr>
-</tbody></table></div>
-</section>
-<section id="v1-link">
-<h2>Link budget at 5 km: −30 dBm back from the farthest grating, as designed</h2>
-<div class="eqs"><div class="eq">N · R = 2500 × 10<sup>−4.5</sup> ≈ 0.079</div><div class="eq">ghosts ≈ −25 dB</div><div class="eq">leak with 2 AOMs ≤ −26 dB</div></div>
-<div class="two">
-<div class="scroll"><table>
-<thead><tr><th>Launch chain</th><th class="n">dB / dBm</th></tr></thead>
-<tbody><tr><td>Laser out</td><td class="n">+7 dBm</td></tr><tr><td>Switch + 90/10 tap</td><td class="n">−1.5</td></tr><tr><td>Booster EDFA out (CW)</td><td class="n">+27 dBm</td></tr><tr><td>Band-pass</td><td class="n">−1</td></tr><tr><td>AOM 1 + AOM 2</td><td class="n">−5</td></tr><tr><td>Circulator 1 → 2, connectors</td><td class="n">−1</td></tr><tr class="sum"><td>Peak launch</td><td class="n">+20 dBm</td></tr></tbody></table></div>
-<div class="scroll"><table>
-<thead><tr><th>Return chain</th><th class="n">dB / dBm</th></tr></thead>
-<tbody><tr><td>Launch</td><td class="n">+20 dBm</td></tr><tr><td>Grating R</td><td class="n">−45</td></tr><tr><td>Fibre, 10 km two-way, splices</td><td class="n">−2</td></tr><tr><td>Circulator 2 → 3, connectors</td><td class="n">−3</td></tr><tr class="sum"><td>At receiver</td><td class="n">−30 dBm</td></tr><tr><td>Single-shot SNR (10 pW/√Hz, 100 MHz)</td><td class="n">20 dB</td></tr><tr><td>Rayleigh in the same slot</td><td class="n">27 dB below</td></tr></tbody></table></div>
-</div>
-<p class="small">The receiver sees the same −30 dBm as the PoC, so the rev 2 receiver keeps the rev 1 gain. With the chip-mode 50/50 return splitter the static path loses 3 dB: about 17 dB single-shot, recovered by the 4-sweep average.</p>
-</section>
-<section id="v1-timing">
-<h2>Timing and data: 50 M gated values a second, stacked in the FPGA</h2>
-<div class="two">
-<div class="scroll"><table>
-<thead><tr><th>Quantity</th><th>v1 (5 km)</th></tr></thead>
-<tbody><tr><td>Pulse period</td><td>50 µs (20 kHz)</td></tr><tr><td>Pulse width</td><td>10 ns</td></tr><tr><td>Sweep</td><td>12 nm, 5 pm steps, 2,400 pulses, 0.12 s</td></tr><tr><td>Static frame</td><td>4 sweeps, 0.48 s</td></tr><tr><td>Raw samples, signal channel</td><td>500 MSa/s decimated from the RFSoC ADC</td></tr><tr><td>Gated values</td><td>2,500 per pulse, 50 M/s</td></tr><tr><td>Stack per sweep</td><td>2,500 gratings × 2,400 λ points = 6 M bins (~24 MB)</td></tr><tr><td>Output</td><td>2,500 strain or temperature values every 0.48 s</td></tr></tbody></table></div>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Stage</th><th>Runs on</th><th>Why there</th></tr></thead>
-<tbody><tr><td>Gate each slot, sum ~5 samples</td><td>FPGA logic</td><td>Cuts 500 MSa/s to 50 M values/s</td></tr><tr><td>Fringe phase and HCN dip tracking</td><td>FPGA logic</td><td>Must keep up with every pulse</td></tr><tr><td>Normalise and accumulate</td><td>FPGA + DDR4</td><td>Stack never leaves the board</td></tr><tr><td>Background, correlation, interpolation</td><td>ARM cores</td><td>2,500 small problems every 0.48 s</td></tr><tr><td>Convert, flag, store, serve</td><td>ARM, then the host</td><td>Network output and history</td></tr></tbody></table></div>
-</div>
-<p class="small">The PoC Python pipeline is the reference: every firmware stage is checked against it on the same simulated and recorded traces.</p>
-</section>
-<section id="v1-accuracy">
-<h2>Accuracy: the same 2.6 pm budget, now including the instrument’s own temperature</h2>
-<div class="two">
-<div class="scroll"><table>
-<thead><tr><th>Error source</th><th class="n">1σ, pm</th></tr></thead>
-<tbody><tr><td>Detector noise in peak fit</td><td class="n">1.9</td></tr><tr><td>Rayleigh beating in slot</td><td class="n">1.5</td></tr><tr><td>Wavelength reference</td><td class="n">0.5</td></tr><tr><td>Sweep nonlinearity</td><td class="n">0.5</td></tr><tr><td>Grating birefringence / PDL</td><td class="n">0.5</td></tr><tr><td>Shadowing and ghosts, 2,500 gratings</td><td class="n">0.5</td></tr><tr><td>Instrument temperature, 0–40 °C</td><td class="n">0.3</td></tr><tr class="sum"><td>RSS</td><td class="n">2.7</td></tr></tbody></table></div>
-<div class="scroll"><table class="stack">
-<thead><tr><th>New in v1</th><th>Handled by</th></tr></thead>
-<tbody><tr><td>Room temperature swings</td><td>HCN lines move &lt; 0.01 pm/°C; interferometer re-anchored every sweep and held by a TEC</td></tr><tr><td>Cable temperature vs strain</td><td>Loose-tube reference string every ~50 m, subtracted per zone</td></tr><tr><td>More gratings upstream</td><td>N · R held at 0.08; slot-by-slot shadow correction from the baseline</td></tr><tr><td>Long-term drift</td><td>Baseline stored at install; HCN anchors make drift visible</td></tr></tbody></table></div>
-</div>
-</section>
-<section id="v1-chip">
-<h2>Vibration mode at 5 km: packaged chip, no hand-set polarisation</h2>
-<p>The PoC proves the method with a tapered-fibre chip on a piezo stage. v1 needs three changes before it can run in the field.</p>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Change</th><th>Why</th></tr></thead>
-<tbody>
-<tr><td>Pigtailed, waveguide-coupled chip package from Dr. Lu’s group</td><td>Taper drift causes mode hops; nothing can be adjusted by hand in a rack</td></tr>
-<tr><td>Polarisation-diversity receiver: polarising splitter on the echo path, two balanced detectors</td><td>Each grating’s echo has its own polarisation; adding the two channels removes fading without paddles</td></tr>
-<tr><td>Digital I/Q on the RFSoC</td><td>The 400 MHz beat is sampled directly; no analogue demodulator, reference taken from the same DAC that drives the AOMs</td></tr>
-<tr><td>D gratings at 1546 nm written into the 5 km array</td><td>Paired S/D sites, as in the PoC wavelength plan</td></tr>
-<tr><td>Automatic re-centring of the electrode bias between blocks</td><td>Keeps the chip on the D gratings as the cable warms and cools</td></tr>
-</tbody></table></div>
-<div class="scroll"><table>
-<thead><tr><th>Vibration mode (projected)</th><th class="n">PoC 500 m</th><th class="n">v1 5 km</th></tr></thead>
-<tbody><tr><td>Sample rate per grating</td><td class="n">200 kHz</td><td class="n">20 kHz</td></tr><tr><td>Vibration bandwidth</td><td class="n">100 kHz</td><td class="n">10 kHz</td></tr><tr><td>Noise per shot</td><td class="n">~0.4 nε</td><td class="n">~0.4 nε</td></tr><tr><td>Max strain rate before phase wraps</td><td class="n">~34,000 µε/s</td><td class="n">~3,400 µε/s</td></tr><tr><td>Polarisation fading</td><td class="n">Paddles each session</td><td class="n">Removed by diversity</td></tr></tbody></table></div>
-<p class="small">If the packaged chip is late, v1 ships static-only and the chip path is added later through the 1×2 switch, which is fitted from the start.</p>
-</section>
-
-<div class="parthead"><span>Part 3</span><h2>Parts that change in v1</h2><p>Parts carried over unchanged (couplers, HCN cell, band-pass filter, circulator, host software stack) are in the proof-of-concept tab.</p></div>
-<section id="v1-parts" class="wide">
-<h2>Every new or changed part: what it does, what to buy, how to test it</h2>
-<nav class="pchips" aria-label="v1 parts"><a href="#v1p-laser"><span class="num">1</span>OEM swept laser</a><a href="#v1p-aom"><span class="num">2</span>AOM cascade</a><a href="#v1p-edfa"><span class="num">3</span>Booster EDFA</a><a href="#v1p-ref"><span class="num">4</span>Hardened λ reference</a><a href="#v1p-rx"><span class="num">5</span>Receiver board rev 2</a><a href="#v1p-rfsoc"><span class="num">6</span>RFSoC acquisition</a><a href="#v1p-clock"><span class="num">7</span>Clock reference</a><a href="#v1p-array"><span class="num">8</span>5 km array and cable</a><a href="#v1p-chassis"><span class="num">9</span>Chassis, power, safety</a><a href="#v1p-sw"><span class="num">10</span>Instrument software</a><a href="#v1p-chip"><span class="num">11</span>Chip-mode front end</a></nav>
-<h3 class="grp">Source and pulse path</h3>
-<article class="pcard" id="v1p-laser"><header><span class="num">1</span><h4>OEM swept laser</h4></header><p class="what">The PoC’s lab laser is replaced by a module that fits in the chassis, sweeps on command from the RFSoC and runs for years.</p><h5>How it works</h5><p>Two families exist. External-cavity diode lasers step or sweep a single narrow line; swept-filter fibre lasers pass a broad gain medium through a tunable filter, giving a line about 0.15 nm wide. Both suit static sensing because the reference arm tags every pulse; the narrow line gives sharper peaks, the broad one removes Rayleigh beating.</p><p>Most modules sold for FBG interrogators sweep continuously at hundreds of hertz to kilohertz. v1 needs one 5 pm step per 50 µs pulse, 12 nm in 0.12 s: about 100 nm/s. The module must accept a slow external ramp or step command.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Range</td><td>≥ 12 nm in 1549–1561 nm</td><td>8000 µε plus margin</td></tr><tr><td>Sweep control</td><td>External ramp or step, ~100 nm/s</td><td>Locked to the 20 kHz pulse train</td></tr><tr><td>Line width</td><td>≤ 0.15 nm; ≤ 1 MHz preferred</td><td>Wider lines blur the 0.3 nm gratings</td></tr><tr><td>Output</td><td>≥ +7 dBm</td><td>Seeds the booster after the switch and tap</td></tr><tr><td>Side-mode suppression / OSNR</td><td>≥ 40 dB</td><td>Ghost peaks</td></tr><tr><td>Interface</td><td>Trigger in, serial control</td><td>RFSoC drives it</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Optilab SWL-1550-M class</td><td>Swept module for FBG interrogation: up to 80 nm, 20 mW, 0.15 nm line, 40 dB OSNR; confirm slow external sweep</td><td>8,000–15,000, quote</td></tr><tr><td>Arcadia Optronix swept tunable module</td><td>1528–1568 nm, up to 2 kHz, up to 20 mW, &lt; 1 pm stability; confirm slow mode</td><td>Quote</td></tr><tr class="sum"><td>Keep the PoC laser for v1, OEM in v2</td><td>Lowest risk if the PoC laser can be committed to the trial</td><td>0 if owned</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Sweep through the HCN cell: ~15 lines in band, residual &lt; 0.5 pm after the fringe correction.</li><li>1,000 consecutive sweeps with no mode hop in the fringe record.</li></ul><h5>Pitfalls</h5><ul><li>A module tuned for kHz sweeps may only be linear at its native rate; ask for data at 100 nm/s before ordering.</li></ul></article>
-<article class="pcard" id="v1p-aom"><header><span class="num">2</span><h4>AOM cascade, driven by the RFSoC</h4></header><p class="what">Two fibre AOMs in series cut 10 ns pulses with at least 60 dB between pulses. The RFSoC’s DAC makes the 200 MHz drive directly, so the PoC’s synthesiser boards, splitter and RF switches go away.</p><h5>How it works</h5><p>Each AOM blocks about 50 dB on its own; in series the extinctions add. With 2,500 gratings, CW leakage reflects off every grating at once, so 50 dB leaves leakage only 16 dB below the signal; 60 dB or more brings it to −26 dB or better.</p><p>The DAC writes a gated 200 MHz burst per pulse. Its edges are as fast as the DAC, so the pulse shape is set by the AOMs’ acoustic rise time alone.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Extinction, pair</td><td>≥ 60 dB</td><td>2,500-grating leakage</td></tr><tr><td>Rise time</td><td>≤ 5 ns for 2 m spacing</td><td>Pulse fits the 19.6 ns slot</td></tr><tr><td>Optical power</td><td>≥ 1 W rating on AOM 1</td><td>+27 dBm CW booster upstream</td></tr><tr><td>RF drive</td><td>1–2 W each from a gated amplifier</td><td>Class A amplifiers left on waste ~10 W each</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Two fast fibre AOMs (G&amp;H, Brimrose class)</td><td>Quote with 1 W optical rating and 1550 nm extinction data</td><td>2 × 5,000</td></tr><tr><td>RF amplifier per AOM, gated supply</td><td>From the PoC driver design; padded below the AOM maximum</td><td>2 × 1,300</td></tr><tr><td>SOA gate in place of AOM 2</td><td>~1 ns edges; adds ASE and a controller</td><td>~2,600</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Extinction of the pair with the booster at full power, measured through attenuators.</li><li>Pulse shape on a ≥ 1 GHz photodiode inside a 19.6 ns window.</li></ul><h5>Pitfalls</h5><ul><li>The second AOM adds another 200 MHz shift: 400 MHz net. Harmless for static mode; chip mode must plan for it.</li></ul></article>
-<article class="pcard" id="v1p-edfa"><header><span class="num">3</span><h4>Booster EDFA</h4></header><p class="what">A bought C-band booster, +27 dBm CW, ahead of the AOMs. It replaces the PoC’s +17 dBm amplifier and gives the +20 dBm peak launch the 5 km budget needs.</p><h5>How it works</h5><p>Same physics as the PoC amplifier (see the <a href="https://claude.ai/artifact/Q1QuMJrmrSksm8akwnPhTf">EDFA explainer</a>). Run continuously it stays saturated and quiet; the AOMs then block its ASE between pulses. At 500 mW it needs more pump, heat-sinking and a safety shutdown input.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Output</td><td>+27 dBm CW</td><td>+20 dBm peak after filter, AOMs, circulator</td></tr><tr><td>Noise figure</td><td>≤ 6 dB</td><td></td></tr><tr><td>Control</td><td>Serial or analogue set-point; shutdown input; output monitor</td><td>Automatic power reduction</td></tr><tr><td>Format</td><td>Module or 1U rack unit</td><td>Fits the chassis</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Commercial 500 mW C-band booster module</td><td>Thorlabs, Amonics, Optilab class; quote</td><td>~9,000</td></tr><tr><td>Keep the PoC EDFA and accept less launch</td><td>~+10 dBm peak: about 10 dB less SNR, so ~3× worse σλ at 0.5 s</td><td>0</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Output, ASE spectrum and shutdown response time (&lt; 1 ms) before connecting to the AOMs.</li></ul><h5>Pitfalls</h5><ul><li>Half a watt burns dirty connectors: inspect and clean every mating face before power-up.</li></ul></article>
-<h3 class="grp">Reference, receiver and acquisition</h3>
-<article class="pcard" id="v1p-ref"><header><span class="num">4</span><h4>Hardened wavelength reference</h4></header><p class="what">The PoC’s HCN cell and Mach–Zehnder, mounted on one plate, the interferometer potted and held at constant temperature.</p><h5>How it works</h5><p>The interferometer’s 1.6 m delay drifts about 16 µm per kelvin. Every sweep is re-anchored to the HCN lines, so slow drift is removed, but drift inside one 0.12 s sweep is not. A small TEC on an aluminium block keeps that inside-sweep drift negligible.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Interferometer temperature</td><td>±0.05 °C</td><td>Drift inside one sweep ≪ 0.1 pm</td></tr><tr><td>Fringe visibility</td><td>&gt; 50% for months</td><td>No paddles to touch; Faraday-mirror Michelson if the Mach–Zehnder fades</td></tr><tr><td>Vibration</td><td>Isolated mounts</td><td>Fans and pumps in the chassis</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Student-built: PoC parts + block, TEC, controller, potting</td><td>Carries over the PoC design</td><td>~1,000</td></tr><tr><td>Faraday-mirror Michelson</td><td>Holds visibility without paddles</td><td>~2,500</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Fringe-counted HCN line spacing within 0.5 pm across a 0–40 °C chamber run.</li></ul></article>
-<article class="pcard" id="v1p-rx"><header><span class="num">5</span><h4>Receiver board, rev 2</h4></header><p class="what">The PoC’s 200 MHz photoreceiver and the two reference detectors (HCN and interferometer) on one shielded board feeding the RFSoC.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Signal channel</td><td>InGaAs, 200 MHz, ≤ 10 pW/√Hz, DC-coupled</td><td>Same −30 dBm return as the PoC</td></tr><tr><td>Reference channels</td><td>~2 MHz, matched to the RFSoC input range</td><td>The bought PoC detector is replaced by an on-board amplifier</td></tr><tr><td>Overload recovery</td><td>&lt; 50 ns</td><td>Circulator leakage pulse arrives first</td></tr><tr><td>Output</td><td>Differential to the RFSoC ADC inputs</td><td>Common-mode noise in a rack</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Student build from the PoC OPA855 design</td><td>Two spins budgeted</td><td>~600</td></tr><tr><td>Fibre-input receiver (Menlo class) + separate reference detectors</td><td>Faster to integrate</td><td>~3,000</td></tr></tbody></table></div><h5>Pitfalls</h5><ul><li>The RFSoC inputs are AC-coupled through baluns on many boards; check the input path, or level-shift and accept AC coupling with a background frame.</li></ul></article>
-<article class="pcard" id="v1p-rfsoc"><header><span class="num">6</span><h4>RFSoC acquisition, timing and processing</h4></header><p class="what">One board does what the PoC needed a scope, an FPGA board, two synthesisers and an I/Q demodulator for: it samples the receivers, generates the AOM drive, times everything, and runs the processing.</p><h5>How it works</h5><p>The RFSoC 4x2 is built around AMD’s ZU48DR: 14-bit RF ADCs up to 5 GS/s with four on SMA connectors, fast RF DACs, FPGA logic, and quad ARM cores running Linux (PYNQ, Python). The academic price is US$2,149 through the AMD University Program, with an end-use statement.</p><p>Firmware blocks: DAC burst generator for both AOMs; pulse and sweep-step timing; per-slot gating; fringe phase and HCN-dip tracking; accumulation into DDR4. The ARM cores run correlation and conversion; Ethernet carries results out.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>ADC channels</td><td>4: signal, HCN, MZI, spare (2 more for chip mode)</td><td>Chip mode needs the two diversity channels</td></tr><tr><td>Sample rate</td><td>≥ 500 MSa/s signal; references decimated</td><td>~10 samples per slot</td></tr><tr><td>DAC</td><td>2 gated 200 MHz bursts</td><td>Replaces synthesisers and switches</td></tr><tr><td>Clock</td><td>External 10 MHz reference</td><td>Shared with the laser and host time</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>RFSoC 4x2 (Real Digital)</td><td>Academic US$2,149; four ADC inputs on SMA; PYNQ</td><td>~3,000</td></tr><tr><td>Red Pitaya STEMlab 125-14 PRO Gen 2</td><td>Two 14-bit 125 MS/s inputs, Zynq 7010, external clock; ~2.5 samples per 2 m slot, so 3 m spacing only</td><td>~1,000</td></tr><tr><td>AlazarTech ATS9373 in an industrial PC</td><td>The original v1 card; host-side processing</td><td>~20,000 + PC</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Firmware output matches the PoC Python pipeline on the same recorded traces to &lt; 0.1 pm.</li><li>Runs 72 h with no dropped pulses.</li></ul><h5>Pitfalls</h5><ul><li>FPGA development is the longest single task in v1; start on recorded PoC data in month 1.</li><li>Check the RFSoC input bandwidth and balun range against the 200 MHz receiver output.</li></ul></article>
-<article class="pcard" id="v1p-clock"><header><span class="num">7</span><h4>Clock reference</h4></header><p class="what">A 10 MHz oven-controlled oscillator, GPS-disciplined if the site has sky view, shared by the RFSoC and the host clock.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Phase noise</td><td>OCXO class</td><td>Chip-mode I/Q reference</td></tr><tr><td>Timestamps</td><td>±1 ms to UTC</td><td>Correlate events across instruments</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>GPS-disciplined OCXO module</td><td>Several vendors</td><td>~800</td></tr><tr><td>Free-running OCXO + network time</td><td>If no GPS antenna is possible</td><td>~300</td></tr></tbody></table></div></article>
-<h3 class="grp">Field hardware</h3>
-<article class="pcard" id="v1p-array"><header><span class="num">8</span><h4>5 km array, reference string and field cable</h4></header><p class="what">2,500 draw-tower gratings in strain-coupled cable, plus a loose-tube string that sees temperature only, terminated so the far end reflects nothing.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Gratings</td><td>2,500 at 2 m, −45 dB ±2 dB, 1555 nm, 0.3 nm (plus 1546 nm D gratings for chip mode)</td><td>N · R = 0.08</td></tr><tr><td>Reference string</td><td>Loose-tube gratings every ~50 m in the same cable</td><td>Separates temperature from strain</td></tr><tr><td>Cable</td><td>Tight-buffered sensing fibre in an armoured or ruggedised jacket; ormocer or polyimide coating above 85 °C</td><td>Strain transfer and survival</td></tr><tr><td>Lead-in</td><td>≥ 50 m plain fibre to the first grating</td><td>Circulator leakage dies away</td></tr><tr><td>Ends</td><td>Low-reflection far end; optional loop back to a second port</td><td>A break then loses no gratings</td></tr><tr><td>Delivery data</td><td>Reflection trace and λ map per grating</td><td>Slot map and baseline</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Commercial draw-tower array supplier</td><td>Quote with the spec above; lead time is the schedule risk</td><td>~30,000, quote</td></tr><tr><td>Research-group array (NEL-FOST, Wuhan University of Technology)</td><td>10 km arrays of 10,000 gratings already made</td><td>Collaboration</td></tr><tr><td>Reference string, splice closures, connectors, termination</td><td></td><td>~8,000</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>On the drum before installation: every slot found, reflectivity and λ match the delivery data.</li><li>After installation: repeat, and store the baseline.</li></ul><h5>Pitfalls</h5><ul><li>Bends tighter than the cable rating at the site show up as lost gratings beyond the bend.</li></ul></article>
-<article class="pcard" id="v1p-chassis"><header><span class="num">9</span><h4>Chassis, power, cooling and laser safety</h4></header><p class="what">A 19-inch rack enclosure with an optics tray, an electronics tray, filtered cooling and an automatic power-reduction circuit.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Size</td><td>3U, ≤ 450 mm deep</td><td>Standard telecom racks</td></tr><tr><td>Power</td><td>≤ 100 W; 100–240 VAC or 24 V DC</td><td>Huts and cabinets</td></tr><tr><td>Ambient</td><td>0–40 °C, non-condensing</td><td>Indoor equipment room</td></tr><tr><td>Optical port</td><td>One FC/APC (two with loop-back), front panel, shuttered</td><td></td></tr><tr><td>Laser safety</td><td>Booster shut down within 1 ms if the lead-in reflection or return power disappears; key switch; interlock on the lid</td><td>+20 dBm peak leaves the box</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Off-the-shelf 3U case + machined trays</td><td>Machine shop</td><td>~3,000</td></tr><tr><td>Power supplies, fans, filters, safety electronics</td><td>Linear supply for the reference detectors</td><td>~1,500</td></tr></tbody></table></div><h5>Pitfalls</h5><ul><li>Fans couple vibration into the interferometer: mount it on isolators and measure fringe jitter with the fans on.</li></ul></article>
-<article class="pcard" id="v1p-sw"><header><span class="num">10</span><h4>Instrument software</h4></header><p class="what">Turns the instrument into something a site can leave running: start-up, health checks, storage, alarms and a network interface.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Function</th><th>Target</th></tr></thead><tbody><tr><td>Start-up</td><td>Power on to first valid frame unattended, including slot map and HCN lock</td></tr><tr><td>Health</td><td>Per-grating quality flag; laser, booster, TEC and fringe-visibility monitors</td></tr><tr><td>Output</td><td>Timestamped strain and temperature per grating over MQTT or Modbus TCP; CSV/HDF5 export</td></tr><tr><td>Storage</td><td>≥ 1 year of 0.5 s frames on local disk (~2,500 × 4 bytes × 2 Hz ≈ 0.6 TB/yr), raw snapshots on events</td></tr><tr><td>Alarms</td><td>Thresholds per zone, fibre-break detection with location</td></tr><tr><td>Updates</td><td>Remote firmware and software update with rollback</td></tr><tr><td>Access</td><td>Local web page; VPN for remote; no default passwords</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Keep the PoC Python pipeline as the reference and test oracle.</li><li>Services on the RFSoC’s Linux: acquisition control, processing, health; results pushed to a small host or straight to the network.</li><li>A simple web page: live trace, per-grating values, flags, alarm list.</li><li>Every release runs the simulator regression and a 24 h soak on the lab spool.</li></ol></article>
-<h3 class="grp">Chip mode</h3>
-<article class="pcard" id="v1p-chip"><header><span class="num">11</span><h4>Chip-mode front end, v1</h4></header><p class="what">The PoC’s pump, chip, bias supply, pre-amplifier and LO arm, rebuilt around a pigtailed chip and a polarisation-diversity receiver.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Chip package</td><td>Pigtailed, waveguide-coupled; 1 h without a mode hop</td><td>Field operation</td></tr><tr><td>Receiver</td><td>Polarising splitter + 2 balanced InGaAs detectors, ≥ 1 GHz</td><td>400 MHz beat after two AOMs; no fading</td></tr><tr><td>Demodulation</td><td>Digital, on the RFSoC</td><td>Reference from the AOM DAC</td></tr><tr><td>Phase noise</td><td>≤ 10 mrad per shot</td><td>~0.5 nε at a 2 m gauge</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Chip packaging with Dr. Lu’s group</td><td>Collaboration; packaging cost estimate</td><td>~5,000</td></tr><tr><td>Pump driver, bias supply (student builds from the PoC)</td><td></td><td>~2,100</td></tr><tr><td>Low-noise pre-amplifier, bought</td><td>Quote</td><td>~8,000</td></tr><tr><td>LO arm, switch, return splitter</td><td>As PoC</td><td>~4,000</td></tr><tr><td>Diversity receiver: 2 balanced detectors + splitter</td><td>≥ 1 GHz class</td><td>~8,500</td></tr><tr><td>D gratings added to the 5 km array</td><td>Paired sites</td><td>~6,000</td></tr></tbody></table></div><h5>Pitfalls</h5><ul><li>The pump driver and HV supply sit beside the booster and fans: verify the phase floor in the closed chassis, not on the bench.</li></ul></article>
-</section>
-
-<div class="parthead"><span>Part 4</span><h2>Leaving the lab</h2><p>Installation, safety, software and how v1 is signed off.</p></div>
-<section id="v1-field">
-<h2>Installation and calibration in the field</h2>
-<div class="two">
-<div><h3 class="sub">Installation sequence</h3><ol class="steps" style="columns:1">
-<li><b>Survey</b>: route, bend radii, splice points, power and network at the hut.</li>
-<li><b>Drum test</b>: read the whole array before it leaves the lab.</li>
-<li><b>Lay and fix</b> the cable: bonded or clamped where strain matters, loose where the reference string runs.</li>
-<li><b>Splice and close</b>: record every splice loss and its distance.</li>
-<li><b>Instrument in</b>: rack, power, network, time; laser-safety check with the far end open.</li>
-<li><b>Slot map and baseline</b> at a known, settled state; label every grating with chainage.</li>
-<li><b>Hand-over</b>: alarm thresholds, contacts, a one-page operating card.</li>
-</ol></div>
-<div class="scroll"><table class="stack">
-<thead><tr><th>What</th><th>Where</th><th>Method</th></tr></thead>
-<tbody><tr><td>λ axis</td><td>Every sweep</td><td>HCN anchors + fringes, automatic</td></tr><tr><td>Instrument drift</td><td>Factory</td><td>Chamber 0–40 °C, record residuals</td></tr><tr><td>C<sub>T</sub> of the cable</td><td>Factory, on a sample</td><td>Chamber −20 → +60 °C</td></tr><tr><td>C<sub>ε</sub> of the cable as installed</td><td>Factory sample + one field load test</td><td>Known extension or load</td></tr><tr><td>Slot map</td><td>Install</td><td>From the first trace</td></tr><tr><td>Baseline</td><td>Install, repeat after settling</td><td>Stored with settings and temperature</td></tr></tbody></table></div>
-</div>
-</section>
-<section id="v1-safety">
-<h2>Laser safety and fibre breaks</h2>
-<p>The PoC runs Class 3B light on an interlocked bench with trained people. In v1 the same peak power travels kilometres of cable that others may cut or open, so the instrument must protect them by itself.</p>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Hazard</th><th>Control</th></tr></thead>
-<tbody><tr><td>Cable cut or connector opened in the field</td><td>Return from the lead-in and first gratings watched every pulse; booster off within 1 ms when it vanishes; restart only at low power, then ramp</td></tr><tr><td>Front-panel port open</td><td>Shuttered adapter; output disabled with nothing connected</td></tr><tr><td>Service inside the chassis</td><td>Lid interlock, key switch, labels; procedures from the lab’s laser-safety officer</td></tr><tr><td>Fibre fuse or burnt connectors at 500 mW</td><td>Inspection and cleaning before every connection; power ramp at start-up</td></tr></tbody></table></div>
-<p class="small">Confirm the classification and the shutdown design with the institution’s laser-safety officer before the field trial.</p>
-</section>
-<section id="v1-software">
-<h2>Software: the PoC pipeline becomes the test oracle</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Layer</th><th>PoC</th><th>v1</th></tr></thead>
-<tbody><tr><td>Simulation</td><td>Python simulator</td><td>Same; now generates firmware test vectors</td></tr><tr><td>Acquisition</td><td>Scope segmented memory</td><td>RFSoC firmware, continuous</td></tr><tr><td>Processing</td><td>Python offline</td><td>FPGA + ARM, real time; Python kept for checking</td></tr><tr><td>Output</td><td>Plots and files</td><td>Network feed, web page, alarms, history</td></tr><tr><td>Operations</td><td>Manual</td><td>Unattended start-up, health monitoring, remote update</td></tr></tbody></table></div>
-</section>
-<section id="v1-verify">
-<h2>Verification: lab, chamber, spool, then 30 days in the field</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Test</th><th>How</th><th>Pass</th></tr></thead>
-<tbody>
-<tr><td>Firmware vs reference pipeline</td><td>Recorded and simulated traces through both</td><td>Δλ agree within 0.1 pm</td></tr>
-<tr><td>Full-length optics</td><td>5 km array on its drum in the lab</td><td>All 2,500 slots, −30 dBm ± 3 dB from the far end</td></tr>
-<tr><td>Static accuracy</td><td>Section in a temperature bath; section on a strain rig</td><td>±2.2 µε, ±0.26 °C (1σ) at 0.5 s</td></tr>
-<tr><td>Instrument temperature</td><td>Instrument in a chamber, 0–40 °C, fibre held constant</td><td>Apparent drift &lt; 0.5 pm</td></tr>
-<tr><td>Stability</td><td>72 h, Allan deviation</td><td>Floor &lt; 2.5 pm</td></tr>
-<tr><td>Laser safety</td><td>Open the far end, a mid splice, the front port</td><td>Booster off within 1 ms every time</td></tr>
-<tr><td>Power loss</td><td>Pull mains 20 times</td><td>Back to valid frames unattended</td></tr>
-<tr><td>Field trial</td><td>30 days on site with a reference sensor (thermocouple or extensometer)</td><td>≥ 99% valid frames; agreement with the reference within the accuracy budget</td></tr>
-<tr><td>Vibration mode (if fitted)</td><td>Shaker on one section</td><td>Noise floor ≤ 1 nε per shot; no fading across 2,500 gratings</td></tr>
-</tbody></table></div>
-</section>
-
-<div class="parthead"><span>Part 5</span><h2>Schedule, team and budget</h2><p>A rough plan: about 13 months from the PoC gate to a signed-off field trial.</p></div>
-<section id="v1-plan" class="wide">
-<h2>Schedule: array lead time and FPGA work set the pace</h2>
-<div class="scroll"><svg class="timing" viewBox="0 0 1080 380" role="img" aria-label="v1 schedule, months 0 to 13">
-<g class="q">
-<text x="260" y="28" text-anchor="middle" class="q">M0</text><text x="315" y="28" text-anchor="middle" class="q">1</text><text x="370" y="28" text-anchor="middle" class="q">2</text><text x="425" y="28" text-anchor="middle" class="q">3</text><text x="480" y="28" text-anchor="middle" class="q">4</text><text x="535" y="28" text-anchor="middle" class="q">5</text><text x="590" y="28" text-anchor="middle" class="q">6</text><text x="645" y="28" text-anchor="middle" class="q">7</text><text x="700" y="28" text-anchor="middle" class="q">8</text><text x="755" y="28" text-anchor="middle" class="q">9</text><text x="810" y="28" text-anchor="middle" class="q">10</text><text x="865" y="28" text-anchor="middle" class="q">11</text><text x="920" y="28" text-anchor="middle" class="q">12</text><text x="975" y="28" text-anchor="middle" class="q">13</text><text x="1030" y="28" text-anchor="middle" class="q">14</text>
-</g>
-<g style="stroke:var(--rule)" stroke-dasharray="2 4"><path d="M260 38V360M370 38V360M480 38V360M590 38V360M700 38V360M810 38V360M920 38V360M1030 38V360"/></g>
-<g class="s">
-<text x="20" y="58" class="s">PoC gate review</text><text x="20" y="84" class="s">Design freeze, quotes, orders</text><text x="20" y="110" class="s">5 km array lead time</text><text x="20" y="136" class="s">RFSoC firmware</text><text x="20" y="162" class="s">Optics trays: booster, AOMs, ref.</text><text x="20" y="188" class="s">Receiver rev 2</text><text x="20" y="214" class="s">Chassis, power, laser safety</text><text x="20" y="240" class="s">Instrument software</text><text x="20" y="266" class="s">Integration on the lab drum</text><text x="20" y="292" class="s">Lab and chamber verification</text><text x="20" y="318" class="s">Field install + 30-day trial</text><text x="20" y="344" class="s">Chip mode v1 (after package)</text>
-</g>
-<rect x="260" y="48" width="28" height="14" rx="3" style="fill:var(--ink)"/>
-<rect x="260" y="74" width="110" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="315" y="100" width="220" height="14" rx="3" style="fill:var(--orsoft);stroke:var(--or)" stroke-dasharray="4 3"/>
-<rect x="260" y="126" width="330" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="370" y="152" width="220" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="315" y="178" width="165" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="425" y="204" width="220" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="370" y="230" width="330" height="14" rx="3" style="fill:var(--or)"/>
-<rect x="590" y="256" width="110" height="14" rx="3" style="fill:var(--ink)"/>
-<rect x="700" y="282" width="110" height="14" rx="3" style="fill:var(--ink)"/>
-<rect x="810" y="308" width="165" height="14" rx="3" style="fill:var(--ink)"/>
-<rect x="590" y="334" width="385" height="14" rx="3" style="fill:none;stroke:#ff3fa4;stroke-width:2" stroke-dasharray="5 4"/>
-<text x="1020" y="372" text-anchor="end" class="q">Orange: build. Black: integrate and test. Dashed: waits on a supplier or collaborator.</text>
-</svg></div>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Milestone</th><th>Month</th><th>Evidence</th></tr></thead>
-<tbody><tr><td>Gate passed, array ordered</td><td>M1</td><td>Gate review notes; purchase order</td></tr><tr><td>Firmware matches the Python pipeline on PoC data</td><td>M4</td><td>Regression report</td></tr><tr><td>Optics trays and chassis complete</td><td>M6</td><td>Each tray tested alone</td></tr><tr><td>First frame from 2,500 gratings on the drum</td><td>M7</td><td>Trace and per-grating map</td></tr><tr><td>Lab verification passed</td><td>M10</td><td>Test report against the table above</td></tr><tr><td>Field trial complete, v2 decisions</td><td>M13</td><td>Trial report; v2 requirements</td></tr></tbody></table></div>
-</section>
-<section id="v1-team">
-<h2>Team: three core roles plus part-time specialists</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Role</th><th>Load</th><th>Owns</th></tr></thead>
-<tbody>
-<tr><td>Supervisor / principal investigator</td><td>Part-time</td><td>Gate reviews, supplier and collaborator agreements, laser-safety sign-off, field-site access</td></tr>
-<tr><td>Optics and fibre engineer</td><td>Full-time</td><td>Optics trays, booster and AOM cascade, wavelength reference, array acceptance, splicing in the field</td></tr>
-<tr><td>FPGA and embedded engineer (RFSoC)</td><td>Full-time</td><td>DAC drive, timing, gating, accumulation, I/Q in chip mode; the critical path</td></tr>
-<tr><td>Software and signal-processing engineer</td><td>Full-time</td><td>Pipeline on the ARM cores, services, storage, web page, alarms, regression tests</td></tr>
-<tr><td>Electronics designer</td><td>Part-time, months 1–6</td><td>Receiver rev 2, safety shutdown, power</td></tr>
-<tr><td>Mechanical technician / machine shop</td><td>Part-time, months 3–7</td><td>Chassis, trays, potted interferometer block</td></tr>
-<tr><td>Coherent-detection specialist</td><td>Part-time, chip mode only</td><td>Diversity receiver, phase recovery; ideally from the BOTDR team</td></tr>
-<tr><td>Dr. Lu’s group</td><td>Collaboration</td><td>Chip package, wavelength and noise data</td></tr>
-<tr><td>Field partner</td><td>Months 9–13</td><td>Site, cable route, power and network, reference sensor</td></tr>
-</tbody></table></div>
-</section>
-<section id="v1-cost">
-<h2>Budget: about $101,000 static, $135,000 with vibration mode, before contingency</h2>
-<div class="scroll"><table>
-<thead><tr><th>Line (CAD, estimates)</th><th class="n">Static v1</th><th class="n">Chip-mode add</th><th>Basis</th></tr></thead>
-<tbody>
-<tr><td>1 OEM swept laser</td><td class="n">15,000</td><td class="n"></td><td>Quote; 0 if the PoC laser is committed</td></tr>
-<tr><td>2 AOMs + RF amplifiers</td><td class="n">12,600</td><td class="n"></td><td>2 × 5,000 + 2 × 1,300</td></tr>
-<tr><td>3 Booster EDFA, +27 dBm</td><td class="n">9,000</td><td class="n"></td><td>Quote</td></tr>
-<tr><td>HCN cell, couplers, band-pass, circulator, switch</td><td class="n">5,400</td><td class="n"></td><td>PoC prices</td></tr>
-<tr><td>4 Hardened wavelength reference</td><td class="n">1,000</td><td class="n"></td><td>Student build</td></tr>
-<tr><td>5 Receiver board rev 2</td><td class="n">600</td><td class="n"></td><td>Student build, two spins</td></tr>
-<tr><td>6 RFSoC 4x2</td><td class="n">3,000</td><td class="n"></td><td>US$2,149 academic</td></tr>
-<tr><td>7 Clock reference</td><td class="n">800</td><td class="n"></td><td>GPS-disciplined OCXO</td></tr>
-<tr><td>8 5 km array</td><td class="n">30,000</td><td class="n">6,000</td><td>Quote; D gratings for chip mode</td></tr>
-<tr><td>8 Reference string, cable hardware, closures</td><td class="n">8,000</td><td class="n"></td><td>Estimate</td></tr>
-<tr><td>9 Chassis, power, cooling, safety</td><td class="n">4,500</td><td class="n"></td><td>Machine shop + parts</td></tr>
-<tr><td>10 Host, storage, network</td><td class="n">1,500</td><td class="n"></td><td>Small industrial PC</td></tr>
-<tr><td>Test: chamber time, strain rig, reference sensors</td><td class="n">5,000</td><td class="n"></td><td>Estimate</td></tr>
-<tr><td>Field installation: travel, splicing, civil works</td><td class="n">5,000</td><td class="n"></td><td>Site-dependent</td></tr>
-<tr><td>11 Chip package, pump, bias, pre-amp, LO, diversity receiver</td><td class="n"></td><td class="n">27,600</td><td>See part 11</td></tr>
-<tr class="sum"><td>Subtotal</td><td class="n">101,400</td><td class="n">33,600</td><td></td></tr>
-<tr><td>Contingency 20%</td><td class="n">20,300</td><td class="n">6,700</td><td>Higher than the PoC’s 10%: quotes outstanding</td></tr>
-<tr class="sum"><td>Total</td><td class="n">~121,700</td><td class="n">~40,300</td><td>Static + chip ≈ $162,000</td></tr>
-</tbody></table></div>
-<p class="small">Labour is not included. The array and the swept laser are 45% of the static parts; both quotes should be in hand at the gate. Prices are order-of-magnitude estimates; get quotes.</p>
-</section>
-<section id="v1-risks">
-<h2>Risks and open decisions</h2>
-<div class="scroll"><table class="stack">
-<thead><tr><th>Risk</th><th>Mitigation</th><th>Early sign</th></tr></thead>
-<tbody>
-<tr><td>Array lead time or quality</td><td>Order at M1; drum test on arrival; second supplier quoted</td><td>No delivery date in the quote</td></tr>
-<tr><td>FPGA work runs long</td><td>Start on PoC recordings at M0; Python fallback on a host PC for the trial</td><td>Regression not passing by M4</td></tr>
-<tr><td>OEM laser not linear at 100 nm/s</td><td>Ask for data first; keep the PoC laser as fallback</td><td>Fringe spacing varies &gt; 20% across a sweep</td></tr>
-<tr><td>Leakage at 2,500 gratings</td><td>Two AOMs; measure extinction at full booster power</td><td>Background rises along the trace</td></tr>
-<tr><td>Rayleigh beating worse at 5 km</td><td>Measured in the PoC; swept-filter source as fallback</td><td>Ripple that moves with temperature</td></tr>
-<tr><td>Interferometer fades in the chassis</td><td>Faraday-mirror Michelson</td><td>Visibility &lt; 50% after a week</td></tr>
-<tr><td>Chip package late</td><td>Ship static v1; switch fitted for later</td><td>No package date by M6</td></tr>
-<tr><td>Field damage to cable</td><td>Loop-back to a second port; armoured cable at crossings</td><td>Gratings lost beyond a point</td></tr>
-</tbody></table></div>
-<ul class="open"><li>Booster ahead of both AOMs, or between them?</li><li>2 m or 3 m spacing (from the PoC gate)?</li><li>RFSoC 4x2 or an AlazarTech card in a PC?</li><li>Buy the OEM swept laser now, or commit the PoC laser to the trial?</li><li>Field site, its temperature range, and whether the cable needs ormocer or polyimide coating.</li><li>Is vibration mode in v1, or v1.1?</li></ul>
-</section>
-<section id="v1-faq"><h2>Questions about v1</h2><div class="faq">
-<div class="qa"><b>Why not go straight from the PoC to a product?</b><p>v1 is the first time the design meets 5 km, 2,500 gratings and unattended operation. Those are where weak-grating systems usually struggle: leakage, Rayleigh beating and fibre handling. A field trial finds them before a custom board is designed.</p></div>
-<div class="qa"><b>Why an RFSoC board?</b><p>It merges four PoC parts into one board with a supported Linux and Python stack, and its fast DAC makes the AOM drive directly. The cost is FPGA development time, which is why it starts first.</p></div>
-<div class="qa"><b>What sets the 13 months?</b><p>The array lead time and the firmware. Both start at month 0–1; everything else fits around them.</p></div>
-<div class="qa"><b>Is the accuracy the same as the PoC?</b><p>The budget is the same, about 2.6 pm or ±2.2 µε at 0.5 s. v1 has to show it outside the lab and across room temperature swings, which the PoC does not test.</p></div>
-<div class="qa"><b>What happens if a cable is cut?</b><p>The booster shuts down within a millisecond. Gratings up to the cut keep reading at low power; with a loop-back to a second port, all of them do.</p></div>
-<div class="qa"><b>What would v2 change?</b><p>A custom board in place of the development boards to reach ~25 W, a smaller chassis, and whatever the field trial shows. That decision is the last v1 milestone.</p></div>
-</div></section>
-<section id="v1-sources"><h2>Sources for v1</h2><ul class="src">
-<li><a href="https://www.amd.com/en/corporate/university-program/aup-boards/rfsoc4x2.html">AMD University Program: RFSoC 4x2 kit</a> · <a href="https://tanfwong.github.io/rfsoc_notes/ch1/rfsoc4x2.html">RFSoC 4x2 board specifications summary</a> · <a href="https://hackster.io/products/buy/108156">RFSoC 4x2 academic price</a></li>
-<li><a href="https://redpitaya.readthedocs.io/en/latest/developerGuide/hardware/GEN2/125-14_Gen2_Pro/top.html">Red Pitaya STEMlab 125-14 PRO Gen 2</a></li>
-<li><a href="https://cdn.shopify.com/s/files/1/0597/2534/9053/files/SWL-1550-M_fe58a401-c6f4-416c-b5fc-44c8412dbb9c.pdf">Optilab SWL-1550-M swept wavelength laser datasheet</a> · <a href="https://www.optica.org/about/newsroom/corporate_member_news/2024/arcadia_optronix_introduces_swept_tunable_laser_module_and_fbg_interrogator">Arcadia Optronix swept tunable laser module</a></li>
-<li><a href="https://link.springer.com/10.1007/s13320-015-0298-0">Yang et al., ultra-weak draw tower grating networks, Photonic Sensors (2016)</a></li>
-<li>Proof-of-concept tab of this page, the <a href="https://claude.ai/artifact/Q1QuMJrmrSksm8akwnPhTf">EDFA explainer</a>, and the LinLab BOTDR v1 system design (Nov 14, 2026)</li>
-</ul><p class="small">Projections and prices are estimates; none are measured on hardware.</p></section>
-</main>
-</div>
 
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -1307,16 +999,6 @@ fig.tabIndex = 0; fig.setAttribute('aria-label', '3D bench: arrow keys step thro
 controls.addEventListener('start', () => { camGoal = null; });
 select('chip');
 frame();
-}
-</script>
-<script>
-{
-const btns=document.querySelectorAll('.tabs [role=tab]'),panes={poc:document.getElementById('tab-poc'),v1:document.getElementById('tab-v1')};
-const show=t=>{Object.entries(panes).forEach(([k,el])=>{el.hidden=k!==t;});btns.forEach(b=>{const on=b.dataset.tab===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;});};
-btns.forEach(b=>b.addEventListener('click',()=>{const t=b.dataset.tab;show(t);history.replaceState(null,'',location.pathname+location.search+(t==='v1'?'#v1':''));window.scrollTo(0,0);}));
-document.querySelector('.tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const t=document.querySelector('.tabs [aria-selected=true]').dataset.tab==='poc'?'v1':'poc';show(t);document.querySelector(`.tabs [data-tab=${t}]`).focus();});
-const fromHash=()=>{const id=decodeURIComponent(location.hash.slice(1));if(!id)return;const el=document.getElementById(id);if(!el)return;const t=el.closest('#tab-v1')?'v1':'poc';if(panes[t].hidden){show(t);el.scrollIntoView();}};
-addEventListener('hashchange',fromHash);fromHash();
 }
 </script>
 </body>

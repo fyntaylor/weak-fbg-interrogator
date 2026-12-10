@@ -1,9 +1,6 @@
 # Weak-FBG interrogator
 
-An interactive deep dive into a weak fibre Bragg grating interrogator, in two tabs:
-
-- **Proof of concept:** a 3D optical bench, every part with its specs and the reason for each, buy-or-build choices, and a bill of materials generator.
-- **v1 plan:** a rough plan for after the proof of concept: 5 km and 2,500 gratings, a rack instrument, a schedule, team and budget.
+An interactive deep dive into a weak fibre Bragg grating interrogator proof of concept: a 3D optical bench, every part with its specs and the reason for each, buy-or-build choices, the team, and a bill of materials generator.
 
 Live site: https://fyntaylor.github.io/weak-fbg-interrogator/
 
