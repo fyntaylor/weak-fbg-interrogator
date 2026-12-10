@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weak-FBG Interrogator Deep Dive</title>
+<meta name="claude:search" content="An interactive 3D optical-bench explainer for a weak fibre Bragg grating interrogator. Step through each part in signal-path order to see what it does, the specs it needs and why, and switch parts between buying and a student build. A bill of materials generator at the end lists every line item with costs to copy into a spreadsheet. Aluminium-grey and black lab build sheet with orange highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab build sheet shown to a supervisor
+   IDEA a precision instrument: the bench is the readout, the parts list is the dial
+   PICTURE the optical bench in 3D, light pulses running the fibre, student-buildable parts glowing orange
+   COLOUR aluminium ground, black ink, orange #ff4f00 pointer for "student builds"
+   TYPE Geist 500 + Geist
+   LAYOUT laptop: 3D bench left, cost readout and parts list right; phone: title, bench, readout, list */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#0d0e10,#eceef0);--quiet:light-dark(#5b5f66,#9aa0a8);--rule:light-dark(#c9cbcf,#2e3136);--or:#ff4f00;--orsoft:light-dark(#ffe3d6,#3a2014)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+h1{font-weight:500;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.lede{color:var(--quiet);margin:0;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;margin-top:20px;max-width:1400px}
+.stage{display:flex;flex-direction:column;gap:12px}
+.fig{position:relative;height:clamp(380px,58vh,620px);border:1px solid var(--rule);border-radius:10px;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--panel) 80%,transparent),var(--bg));overflow:hidden;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:600;background:var(--ink);color:var(--bg);border-radius:999px;padding:2px 8px;white-space:nowrap;cursor:pointer;user-select:none;border:2px solid transparent;transition:opacity .2s}
+.pin.diy{background:var(--or);color:#fff}
+.pin.sel{border-color:var(--panel);box-shadow:0 0 0 2px var(--or)}
+.pin span{display:none;font-weight:500;margin-left:6px}
+.pin.sel span,.pin:hover span{display:inline}
+.figbar{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--quiet);pointer-events:none}
+.figbar i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.figbar button{pointer-events:auto;margin-left:auto}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+.card h2{font-size:20px;font-weight:600;margin:0 0 4px}
+.card .role{color:var(--quiet);margin:0 0 10px}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;font-size:15px;margin:0}
+.kv dt{color:var(--quiet)}
+.kv dd{margin:0}
+.kv a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px;font-weight:500}
+.readout{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px}
+.readout .big{font-size:clamp(40px,5vw,60px);font-weight:500;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.readout .row{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;font-size:15px}
+.readout b{font-weight:600}
+.readout .save{color:var(--or)}
+.meter{height:10px;border-radius:5px;background:color-mix(in srgb,var(--bg) 25%,transparent);margin-top:14px;overflow:hidden;display:flex}
+.meter div{height:100%}
+.ctl{display:grid;gap:10px;margin:14px 0}
+.ctl label{font-size:14px;color:var(--quiet);display:block;margin-bottom:4px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{flex:1;border:0;border-right:1px solid var(--rule);border-radius:0;background:none}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{font:500 15px Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-weight:500;color:var(--quiet);text-align:left;font-size:13px;padding:6px 6px;border-bottom:1px solid var(--rule)}
+td{padding:7px 6px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.part{cursor:pointer}
+tr.part:hover td{background:color-mix(in srgb,var(--or) 7%,transparent)}
+tr.part.sel td{background:var(--orsoft)}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px;font-weight:600;margin-right:8px}
+.num.diy{background:var(--or);color:#fff}
+.chk{width:22px;height:22px;accent-color:var(--or);cursor:pointer}
+.muted{color:var(--quiet);font-size:13px}
+.note{font-size:13px;color:var(--quiet);margin:10px 0 0}
+.scroll{overflow-x:auto;max-width:100%}
+.score{margin:8px 0 18px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.sc-key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin-bottom:8px}
+.sc-key .sc-ax{color:var(--quiet);margin-left:auto}
+.d{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.d.b{background:transparent;border:3px solid var(--ink);width:16px;height:16px}.d.f{background:var(--or)}
+.doc a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px}
+.sc-row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--rule);font-size:14px}
+.sc-tr{position:relative;height:22px}
+.sc-tr::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--rule)}
+.sc-tr .ln{position:absolute;top:calc(50% - 2px);height:4px;background:color-mix(in srgb,var(--or) 35%,transparent);border-radius:2px}
+.sc-tr .d{position:absolute;top:50%;margin:0;transform:translate(-50%,-50%)}
+.sc-tr .d.f{box-shadow:0 0 0 2px var(--panel)}
+@media(max-width:600px){.sc-row{grid-template-columns:minmax(0,1fr)}.sc-key .sc-ax{margin-left:0}}
+svg.timing .fband{fill:var(--panel);stroke:var(--rule);stroke-dasharray:4 3}
+svg.timing .sweep{stroke:var(--or);stroke-width:3}
+svg.timing .gD{fill:var(--ink);fill-opacity:.12;stroke:var(--ink);stroke-width:1.75}
+svg.timing .gS{fill:none;stroke:var(--quiet);stroke-width:1.5}
+svg.timing .cl{stroke:#ff3fa4;stroke-width:2.5}
+svg.timing .clr{fill:#ff3fa4;fill-opacity:.35}
+.doc h3.sub{font-size:18px;font-weight:600;margin:18px 0 6px}
+.parthead{margin:44px 0 6px;padding:22px 0 8px;border-top:3px solid var(--ink)}
+.parthead span{display:inline-block;font-size:13px;font-weight:600;background:var(--or);color:#fff;border-radius:999px;padding:2px 10px}
+.parthead h2{font-size:clamp(28px,3.4vw,38px);font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:10px 0 6px}
+.parthead p{color:var(--quiet);margin:0}
+.doc section.wide{max-width:1240px}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
+.pchips a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:14px;border:1px solid var(--rule);border-radius:999px;padding:4px 12px 4px 4px;background:var(--panel)}
+.pchips .num{margin:0;width:22px;height:22px}
+h3.grp{font-size:20px;font-weight:600;margin:28px 0 10px}
+.pcard{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:18px 20px;margin:0 0 16px;max-width:1000px}
+.pcard header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pcard h4{font-size:21px;font-weight:600;margin:0;flex:1}
+.pcard .num{margin:0}
+.pcard h5{font-size:14px;font-weight:600;color:var(--quiet);margin:16px 0 4px}
+.pcard p{margin:6px 0}
+.pcard .show3d{min-height:36px;font-size:14px}
+.bsteps li{margin-bottom:6px}
+.qa b{font-weight:600}
+.pcard .qa{background:var(--bg);border-radius:8px;padding:10px 12px;margin-top:12px}
+.faq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.faq .qa{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.faq .qa p{margin:6px 0 0}
+.src li{margin-bottom:6px}
+.dd{margin:12px 0 0;font-size:15px}
+.dd a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px}
+td[rowspan]{vertical-align:middle}
+.what{margin:0 0 6px;font-size:16px}
+.toc{padding-top:8px;padding-bottom:8px;background:var(--bg);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.toc .scroll{display:flex;gap:6px 18px;flex-wrap:nowrap;white-space:nowrap;max-width:1240px}
+.toc a{color:var(--ink);text-decoration:none;font-size:14px;padding:8px 0;flex:none}
+.toc a:hover{color:var(--or)}
+@media(min-width:900px){.toc{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:60px}
+.doc{max-width:1240px}
+.doc section{max-width:960px;padding:28px 0;border-bottom:1px solid var(--rule)}
+.doc h2{font-size:clamp(22px,2.4vw,28px);font-weight:500;letter-spacing:-.01em;line-height:1.15;margin:0 0 14px;text-wrap:balance}
+.doc p,.doc li{max-width:70ch}
+.doc table{margin:10px 0}
+.doc tr.sum td{font-weight:600}
+.small{font-size:14px;color:var(--quiet)}
+.eqs{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
+.eq{font:500 18px/1.4 Geist,system-ui,sans-serif;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px 16px}
+.eq span{color:var(--quiet);font-size:14px}
+.tag{font-weight:600;font-size:13px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.r{background:var(--or);color:#fff}.tag.c{background:var(--orsoft)}.tag.a{background:var(--ink);color:var(--bg)}.tag.k{border:1px solid var(--rule)}.tag.x{color:var(--quiet);text-decoration:line-through}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:0 28px}
+.steps{padding-left:22px;columns:2 320px;column-gap:32px}
+.steps li{margin:0 0 8px;break-inside:avoid}
+.steps i{font-style:normal;font-size:12px;color:var(--or);margin-left:4px}
+.steps i.k{color:var(--quiet)}
+.open li{margin-bottom:4px}
+svg.timing{min-width:600px;width:100%;height:auto;display:block;margin:6px 0}
+svg.timing text{fill:var(--ink);font-family:Geist,system-ui,sans-serif}
+svg.timing .h{font-size:15px;font-weight:600}
+svg.timing .s{font-size:13px}
+svg.timing .q{font-size:12.5px;fill:var(--quiet)}
+svg.timing .ax{stroke:var(--quiet);stroke-width:1.25;fill:none}
+svg.timing .fa{fill:var(--quiet)}
+svg.timing .pl{fill:var(--or);fill-opacity:.3;stroke:var(--or);stroke-width:1.5}
+svg.timing .ec rect{fill:var(--quiet)}
+svg.timing .win rect{fill:none;stroke:var(--rule);stroke-dasharray:3 3}
+svg.timing .st{fill:none;stroke:var(--or);stroke-width:2}
+svg.timing .base{fill:none;stroke:var(--quiet);stroke-width:1.25;stroke-dasharray:4 3}
+svg.timing .now{fill:none;stroke:var(--or);stroke-width:2}
+svg.timing .mzf{fill:none;stroke:#f2c200;stroke-width:6;stroke-linecap:round}
+svg.timing .mzl{fill:none;stroke:var(--or);stroke-width:2;stroke-dasharray:3 22}
+svg.timing .mzd{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+svg.timing .mzr{fill:none;stroke:light-dark(#5b3fc4,#a993ff);stroke-width:2.5}
+svg.timing .mzs{fill:#11905a;stroke:var(--ink);stroke-width:1.5}
+svg.timing .mzt circle{fill:var(--ink)}
+svg.timing .mzt text{fill:var(--bg);font-size:13px;font-weight:600}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}td,th{padding:6px 3px}.hide-s{display:none}}
+.tourbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.tourbar #tpos{flex:1 1 220px;font-size:14px}
+#tnext{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.card .ish{font-size:14px;font-weight:600;color:var(--quiet);margin:14px 0 2px}
+.card table{font-size:14px;margin:0 0 12px}
+.bomctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0}
+.bomctl label{display:flex;align-items:center;gap:8px;font-size:15px}
+select{font:500 15px Geist,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:8px;min-height:44px;padding:0 10px}
+.bomsum{display:flex;flex-wrap:wrap;gap:10px 32px;background:var(--ink);color:var(--bg);border-radius:10px;padding:16px 20px;margin:6px 0 16px}
+.bomsum div{display:flex;flex-direction:column}
+.bomsum small{opacity:.7;font-size:13px}
+.bomsum b{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bomsum .gt b{font-size:30px;color:var(--or)}
+@media(min-width:601px){table.bomt{min-width:760px}}
+table.bomt tr.grp td{font-weight:600;font-size:16px;padding-top:20px;border-bottom:2px solid var(--ink)}
+table.bomt tr.ph td{background:var(--panel);font-weight:600}
+table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-offset:3px}
+#bomcfg{font-weight:600}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Weak-FBG interrogator: a deep dive</h1>
+  <p class="lede">A swept laser fires one short pulse per wavelength step; each weak grating answers in its own time slot; stacking the slots gives one spectrum per grating, and its peak shift is strain or temperature. Dr. Lu’s chip adds a vibration mode on the same array. Drag to orbit, or press Start tour under the bench to walk every part in signal-path order with its specs and the reason for each. Orange parts can be built by an electrical engineering student; the bill of materials at the end follows your choices.</p>
+  <div class="grid">
+    <div class="stage">
+      <div class="fig" id="fig">
+        <div id="pins"></div>
+        <div class="figbar">
+          <span><i style="background:#f2c200"></i>Optical fibre</span>
+          <span><i style="background:#222"></i>Coax / signal</span>
+          <span><i style="background:#ff4f00"></i>Swept pulse</span>
+          <span><i style="background:#ff3fa4"></i>Chip pulse</span>
+          <button id="play" type="button" aria-pressed="true">Pause light</button>
+        </div>
+      </div>
+      <div class="tourbar"><button type="button" id="tstart">Start tour</button><button type="button" id="tprev">← Prev</button><button type="button" id="tnext">Next part →</button><button type="button" id="tover">Overview</button><span id="tpos" class="muted"></span></div>
+      <div class="card" id="info" aria-live="polite"></div>
+    </div>
+    <div>
+      <div class="readout">
+        <div class="muted" style="color:inherit;opacity:.7">PoC budget with your choices (CAD, estimates)</div>
+        <div class="big" id="total">$0</div>
+        <div class="row">
+          <span>Buy everything: <b id="allbuy"></b></span>
+          <span class="save">Student builds save <b id="saved"></b></span>
+          <span>Student time: <b id="weeks"></b></span>
+        </div>
+        <div class="meter" id="meter" aria-hidden="true"></div>
+      </div>
+      <div class="ctl">
+        <div><label>Dr. Lu’s chip (vibration mode)</label><div class="seg" id="chip"><button type="button" data-v="off">Static only</button><button type="button" data-v="on">Add chip</button></div></div>
+        
+        
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="allon">Build every buildable part</button><button type="button" id="alloff">Buy everything</button></div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Part</th><th class="n hide-s">Buy</th><th>Build</th><th class="n">Cost</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="note">Prices are order-of-magnitude estimates carried over from the system doc; get quotes. Student time is rough design-build-test weeks for one person, assuming lab access to a fusion splicer and a scope. The digitiser is borrowed in this budget; a new one is about $20,000.</p>
+    </div>
+  </div>
+</div>
+<nav class="toc band" aria-label="Sections"><div class="scroll">
+<a href="#p1">1 Weak FBG</a><a href="#fbg">Gratings</a><a href="#rules">Limits</a><a href="#sensitivity">Sensitivity</a><a href="#methods">Read-out methods</a><a href="#timing">TDM</a><a href="#budget">Link budget</a><a href="#pipeline">Processing</a><a href="#accuracy">Accuracy</a><a href="#luchip">Vibration mode</a><a href="#calibration">Calibration</a><a href="#p2">2 Design</a><a href="#compare">vs BOTDR</a><a href="#team">Team</a><a href="#p3">3 Parts</a><a href="#faq">4 FAQ</a><a href="#sources">Sources</a><a href="#bom">5 BOM</a>
+</div></nav><main class="doc band"><div id="p1"></div><div class="parthead"><span>Part 1</span><h2>Weak fibre Bragg gratings, from physics to read-out</h2><p>Enough depth to explain every number in the design.</p></div>
+<section id="fbg">
+<h2>What a Bragg grating is: a mirror for one colour</h2>
+<p>A fibre Bragg grating is a short stretch of core whose refractive index rises and falls with a fixed period Λ. Each ripple reflects a tiny amount; at one wavelength all the reflections add in phase and the grating reflects strongly. Everywhere else they cancel.</p>
+<div class="eqs"><div class="eq">λ<sub>B</sub> = 2 n<sub>eff</sub> Λ <span>(Λ ≈ 528 nm for 1550 nm)</span></div><div class="eq">R = tanh²(κL), κ = π δn η / λ <span>weak: R ≈ (κL)²</span></div><div class="eq">FWHM ≈ 0.44 λ² / (n<sub>eff</sub> L) <span>weak, uniform</span></div></div>
+<div class="two">
+<div class="scroll"><table>
+<thead><tr><th>Peak reflectivity (L = 2.4 mm)</th><th class="n">κ (1/m)</th><th class="n">Index change δn</th></tr></thead>
+<tbody><tr><td>90% (typical WDM sensor)</td><td class="n">757</td><td class="n">4.7 × 10⁻⁴</td></tr><tr><td>1% (−20 dB)</td><td class="n">42</td><td class="n">2.6 × 10⁻⁵</td></tr><tr><td>0.1% (−30 dB)</td><td class="n">13</td><td class="n">8.1 × 10⁻⁶</td></tr><tr class="sum"><td>0.01% (−40 dB), PoC</td><td class="n">4.2</td><td class="n">2.6 × 10⁻⁶</td></tr><tr><td>0.003% (−45 dB), 5 km</td><td class="n">2.3</td><td class="n">1.5 × 10⁻⁶</td></tr></tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Grating length</th><th class="n">FWHM (weak)</th><th>Use</th></tr></thead>
+<tbody><tr><td>10 mm</td><td class="n">0.07 nm</td><td>Very precise, small range per point</td></tr><tr><td>5 mm</td><td class="n">0.15 nm</td><td>Precise</td></tr><tr class="sum"><td>2.4 mm</td><td class="n">0.30 nm</td><td>Static gratings (S)</td></tr><tr><td>0.7 mm</td><td class="n">1.0 nm</td><td>Chip-mode gratings (D)</td></tr></tbody></table></div>
+</div>
+<ul><li>η ≈ 0.8 is the fraction of the mode in the core. A −40 dB grating needs an index change of only ~3 × 10⁻⁶, about 200× weaker than a typical 90% sensor grating.</li><li>Uniform gratings have sinc-shaped sidelobes (first one ~13 dB down). Apodised (tapered) writing suppresses them; it matters most when neighbouring wavelengths share a fibre.</li><li>Type I UV-written gratings, the kind in draw-tower arrays, are stable at normal ambient temperatures; the coating usually sets the upper temperature limit.</li></ul>
+</section>
+
+<section id="rules">
+<h2>Multiplexing limits: grating count caps reflectivity, spacing caps pulse width</h2>
+<div class="eqs"><div class="eq">N · R ≲ 0.1</div><div class="eq">ghost / signal ≈ N² R² / 2</div><div class="eq">leak / signal ≈ 10<sup>−ER/10</sup> · N</div></div>
+<div class="scroll"><table>
+<thead><tr><th>Rule</th><th>Why</th><th class="n">Full: 2500 at −45 dB</th><th class="n">PoC: 250 at −40 dB</th></tr></thead>
+<tbody><tr><td>Shadowing N·R</td><td>Upstream gratings dim the same λ</td><td class="n">0.08</td><td class="n">0.025</td></tr><tr><td>Multiple-reflection ghosts</td><td>Bounced light lands in a later slot</td><td class="n">−25 dB</td><td class="n">−35 dB</td></tr><tr><td>Leakage, 1 AOM (50 dB)</td><td>CW leak reflects off all N at once</td><td class="n">−16 dB</td><td class="n">−26 dB</td></tr><tr><td>Leakage, 2 AOMs (60 dB+)</td><td></td><td class="n">≤ −26 dB</td><td class="n">—</td></tr></tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Spacing</th><th class="n">Slot</th><th>Max pulse</th><th class="n">Gratings on 5 km</th><th class="n">Max R</th></tr></thead>
+<tbody><tr><td>1 m</td><td class="n">9.8 ns</td><td>~7 ns, needs SOA or EOM gate</td><td class="n">5000</td><td class="n">−47 dB</td></tr><tr class="sum"><td>2 m</td><td class="n">19.6 ns</td><td>10 ns, needs ≤ 5 ns AOM rise or an SOA gate</td><td class="n">2500</td><td class="n">−44 dB</td></tr><tr><td>3 m</td><td class="n">29.4 ns</td><td>~20 ns, current 10 ns-rise AOM</td><td class="n">1667</td><td class="n">−42 dB</td></tr><tr><td>5 m</td><td class="n">49 ns</td><td>30 ns</td><td class="n">1000</td><td class="n">−40 dB</td></tr></tbody></table></div>
+</section>
+<section id="sensitivity">
+<h2>Sensitivity and packaging: 1.2 pm per µε, ~10 pm per °C</h2>
+<div class="eqs"><div class="eq">Δλ<sub>B</sub> / λ<sub>B</sub> = (1 − p<sub>e</sub>) ε + (α + ξ) ΔT</div></div>
+<div class="scroll"><table>
+<thead><tr><th>Term</th><th class="n">Value (silica)</th><th>Gives at 1550 nm</th></tr></thead>
+<tbody><tr><td>Photo-elastic coefficient p<sub>e</sub></td><td class="n">≈ 0.22</td><td>(1 − 0.22) × 1550 nm ≈ 1.2 pm/µε</td></tr><tr><td>Thermal expansion α</td><td class="n">≈ 0.55 × 10⁻⁶ /K</td><td rowspan="2">≈ 10&ndash;11 pm/°C for bare fibre</td></tr><tr><td>Thermo-optic ξ</td><td class="n">≈ 6.7 × 10⁻⁶ /K</td></tr></tbody></table></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Question</th><th>Answer</th></tr></thead>
+<tbody>
+<tr><td>Strain or temperature?</td><td>Both move the peak; 1 °C looks like ~9 µε. Separate them with a strain-free reference grating in a loose tube, or with gratings of different coating or wavelength.</td></tr>
+<tr><td>How does strain reach the grating?</td><td>Through adhesive, coating and cable. Tight-buffered cable transfers strain; loose-tube cable isolates it (temperature reference). Calibrate C<sub>ε</sub> on the packaged fibre.</td></tr>
+<tr><td>Temperature limit?</td><td>Usually the coating: acrylate ~85 °C, ormocer ~200 °C, polyimide ~300 °C (typical values; confirm with the supplier).</td></tr>
+<tr><td>Strain limit?</td><td>Set by the proof test (often ~1%); design working strain well below it. The 8000 µε range is 0.8%.</td></tr>
+<tr><td>Does coating change C<sub>T</sub>?</td><td>Yes: a stiff coating that expands adds apparent strain with temperature. Calibrate the fibre you deploy.</td></tr>
+</tbody></table></div>
+</section>
+<section id="methods">
+<h2>Ways to read gratings, and why this design uses swept-wavelength TDM</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Method</th><th>How</th><th>Sensors per fibre</th><th>Best for</th><th>Limit</th></tr></thead>
+<tbody>
+<tr><td>Broadband source + spectrometer</td><td>All reflections dispersed onto a detector array</td><td>10&ndash;40, distinct wavelengths</td><td>Fast WDM sensing</td><td>Cannot separate identical gratings</td></tr>
+<tr><td>Swept laser, WDM</td><td>Laser sweeps; each grating owns a wavelength band</td><td>10&ndash;80</td><td>Commercial interrogators</td><td>Band runs out</td></tr>
+<tr class="sum"><td>Swept laser + TDM (this design)</td><td>Pulse per wavelength step; each grating owns a time slot</td><td>Hundreds to 10,000</td><td>Large identical weak arrays</td><td>Sweep time; needs a wavelength reference</td></tr>
+<tr><td>Optical frequency-domain reflectometry</td><td>Continuous coherent sweep; position from beat frequency</td><td>Thousands, mm spacing</td><td>Short, dense sensing</td><td>Range tens of metres to km; laser coherence</td></tr>
+<tr><td>Interferometric phase, TDM (chip mode)</td><td>Fixed laser; phase between neighbouring gratings</td><td>Hundreds to thousands</td><td>Vibration, nε resolution</td><td>Relative only; needs a narrow laser</td></tr>
+<tr><td>Edge filter</td><td>Grating peak on a filter slope converts shift to intensity</td><td>1 per channel</td><td>Very fast single points</td><td>Small range</td></tr>
+</tbody></table></div>
+</section>
+<section id="timing">
+<h2>Time-division read-out: every grating gets a time slot, every pulse a wavelength</h2>
+<div class="scroll"><svg class="timing" viewBox="0 0 760 344" role="img" aria-label="Time slots per pulse, wavelength steps per sweep, one spectrum per grating">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" class="fa"/></marker></defs>
+<text x="24" y="24" class="h">Slots in one pulse period</text>
+<line x1="40" x2="352" y1="110" y2="110" class="ax" marker-end="url(#ar)"/>
+<rect x="48" y="50" width="12" height="60" class="pl"/><text x="54" y="42" class="s" text-anchor="middle">pulse</text>
+<g class="ec"><rect x="112" y="86" width="6" height="24"/><rect x="172" y="86" width="6" height="24"/><rect x="232" y="86" width="6" height="24"/><rect x="322" y="86" width="6" height="24"/></g>
+<g class="win"><rect x="100" y="76" width="30" height="38" rx="4"/><rect x="160" y="76" width="30" height="38" rx="4"/><rect x="220" y="76" width="30" height="38" rx="4"/><rect x="310" y="76" width="30" height="38" rx="4"/></g>
+<line x1="115" x2="175" y1="68" y2="68" class="ax"/><text x="145" y="62" class="s" text-anchor="middle">19.6 ns</text>
+<text x="280" y="104" class="q" text-anchor="middle">…</text>
+<text x="115" y="132" class="s" text-anchor="middle">G1</text><text x="175" y="132" class="s" text-anchor="middle">G2</text><text x="235" y="132" class="s" text-anchor="middle">G3</text><text x="325" y="132" class="s" text-anchor="middle">G250</text>
+<text x="24" y="160" class="q">10 ns pulse, 2 m spacing, dashed = gate window</text>
+<text x="400" y="24" class="h">Wavelength steps across pulses</text>
+<line x1="420" y1="140" x2="420" y2="40" class="ax" marker-end="url(#ar)"/><line x1="420" y1="140" x2="728" y2="140" class="ax" marker-end="url(#ar)"/>
+<path d="M420 136H468V122H516V108H564V94H612V80H660V66H708" class="st"/>
+<text x="410" y="50" class="s" text-anchor="end">λ</text><text x="436" y="60" class="s">5 pm per pulse</text>
+<text x="728" y="158" class="q" text-anchor="end">pulse number</text>
+<text x="400" y="182" class="q">2400 pulses = 12 nm in 0.12 s</text>
+<text x="24" y="214" class="h">Stacked: one reflection spectrum per grating</text>
+<g id="specs"></g>
+<text x="24" y="334" class="q">Dashed: baseline at install. Solid: now. Shift exaggerated (1 µε = 1.2 pm on a ~300 pm peak).</text>
+</svg></div>
+<div class="scroll"><table>
+<thead><tr><th>Quantity</th><th>Full v1 (5 km)</th><th>PoC (500 m)</th></tr></thead>
+<tbody><tr><td>Pulse period</td><td>50 µs (20 kHz)</td><td>5 µs possible (up to 200 kHz)</td></tr><tr><td>Pulse width</td><td>10 ns</td><td>10 ns</td></tr><tr><td>Sweep</td><td>12 nm, 5 pm steps, 2400 pulses</td><td>same</td></tr><tr><td>Sweep time</td><td>0.12 s</td><td>set by laser sweep speed</td></tr><tr><td>Frame</td><td>4 sweeps, 0.48 s</td><td>4+ sweeps</td></tr></tbody></table></div>
+</section><section id="budget">
+<h2>Link budget: about −30 dBm back from the farthest grating, 20 dB single-shot SNR</h2>
+<div class="scroll"><table>
+<thead><tr><th>Term</th><th class="n">Full v1</th><th class="n">PoC</th></tr></thead>
+<tbody><tr><td>Peak launch</td><td class="n">+20 dBm</td><td class="n">+13 dBm</td></tr><tr><td>Grating reflectivity R</td><td class="n">−45 dB</td><td class="n">−40 dB</td></tr><tr><td>Two-way fibre loss</td><td class="n">−2 dB</td><td class="n">−0.2 dB</td></tr><tr><td>Circulator, couplers, connectors</td><td class="n">−3 dB</td><td class="n">−3 dB</td></tr><tr class="sum"><td>At photoreceiver</td><td class="n">−30 dBm</td><td class="n">−30 dBm</td></tr><tr><td>Receiver noise (10 pW/√Hz, 100 MHz)</td><td class="n">0.1 µW</td><td class="n">0.1 µW</td></tr><tr class="sum"><td>Single-shot electrical SNR</td><td class="n">20 dB</td><td class="n">20 dB</td></tr><tr><td>Rayleigh in the same slot</td><td class="n">27 dB below</td><td class="n">lower</td></tr></tbody></table></div>
+<p class="small">Without the EDFA, the PoC drops to about 8 dB single-shot; the short fibre allows ~10× more pulses per second to average it back.</p>
+</section><section id="pipeline">
+<h2>Processing: gate, tag, stack, compare to baseline</h2>
+<ol class="steps">
+<li><b>Gate</b> each grating slot (~5 samples) → 250 values per pulse <i>new</i></li>
+<li><b>Tag λ</b> from interferometer fringes, anchored to HCN lines <i>new</i></li>
+<li><b>Normalise</b> by laser power <i>new</i></li>
+<li><b>Accumulate</b> into a grating × λ array <i class="k">reused</i></li>
+<li><b>Subtract background</b> from an AOM-off frame <i class="k">reused</i></li>
+<li><b>Cross-correlate</b> with the stored baseline spectrum <i class="k">reused</i></li>
+<li><b>Interpolate</b> the correlation peak below the 5 pm step <i class="k">reused</i></li>
+<li><b>Difference</b> against baseline → Δλ per grating <i class="k">reused</i></li>
+<li><b>Convert</b>: subtract reference grating, apply C<sub>ε</sub>, C<sub>T</sub> <i>new coefficients</i></li>
+<li><b>Flag</b> quality per grating <i class="k">reused</i></li>
+</ol>
+</section>
+<section id="peaks">
+<h2>Finding the peak: correlation against the baseline for shifts, a fit for absolute wavelength</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Estimator</th><th>How</th><th>Strength</th><th>Weakness</th></tr></thead>
+<tbody>
+<tr><td>Centroid</td><td>Weighted mean above a threshold</td><td>Fast, simple</td><td>Biased by noise floor and asymmetry</td></tr>
+<tr><td>Gaussian or polynomial fit</td><td>Least-squares fit near the top</td><td>Absolute wavelength; lowest variance at good SNR</td><td>Breaks at low SNR; shape assumptions</td></tr>
+<tr class="sum"><td>Cross-correlation with baseline</td><td>Shift this frame’s spectrum to best match the stored one</td><td>Direct Δλ; insensitive to odd shapes</td><td>Needs a stored baseline per grating</td></tr>
+</tbody></table></div>
+<p>Use correlation for the reported Δλ and run a fit alongside as a check, as the BOTDR plan does. Sub-step precision comes from parabolic interpolation of the correlation peak.</p>
+</section>
+<section id="accuracy">
+<h2>Accuracy: about 2.6 pm at 0.5 s, so ±2.2 µε or ±0.26 °C (calculated)</h2>
+<div class="eqs"><div class="eq">σ<sub>λ</sub> ≈ FWHM / (SNR · √(N<sub>pts</sub> · N<sub>sweeps</sub>)) = 300 pm / (10 · √240) ≈ 1.9 pm</div></div>
+<div class="two">
+<div class="scroll"><table>
+<thead><tr><th>Error source</th><th class="n">1σ, pm</th></tr></thead>
+<tbody><tr><td>Detector noise in peak fit</td><td class="n">1.9</td></tr><tr><td>Rayleigh beating in slot (estimate)</td><td class="n">1.5</td></tr><tr><td>Wavelength reference</td><td class="n">0.5</td></tr><tr><td>Sweep nonlinearity</td><td class="n">0.5</td></tr><tr><td>Grating birefringence / PDL</td><td class="n">0.5</td></tr><tr><td>Shadowing and ghosts</td><td class="n">0.3</td></tr><tr class="sum"><td>RSS</td><td class="n">2.6</td></tr></tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Mode</th><th class="n">Time</th><th class="n">σλ</th><th class="n">Strain</th><th class="n">Temp.</th></tr></thead>
+<tbody><tr><td>Fast</td><td class="n">0.12 s</td><td class="n">4.3 pm</td><td class="n">±3.5 µε</td><td class="n">±0.43 °C</td></tr><tr class="sum"><td>Nominal</td><td class="n">0.5 s</td><td class="n">2.6 pm</td><td class="n">±2.2 µε</td><td class="n">±0.26 °C</td></tr><tr><td>High accuracy</td><td class="n">2 s</td><td class="n">2.0 pm</td><td class="n">±1.7 µε</td><td class="n">±0.20 °C</td></tr></tbody></table></div>
+</div>
+</section><section id="luchip">
+<h2>Vibration mode with Dr. Lu’s chip: phase between neighbouring gratings</h2>
+<p>The chip tunes only ~0.3 nm, so it cannot replace the 12 nm sweep. It gets the job it is best at instead: a fixed, ultra-narrow line for reading the phase between neighbouring gratings. The swept laser keeps static strain and temperature, and an optical switch time-shares the array. The <b>Dr. Lu’s chip</b> switch above shows its parts on the bench and in the budget.</p>
+<div class="scroll"><svg class="timing" viewBox="0 0 760 260" role="img" aria-label="Wavelength plan: chip line inside broad 1546 nm gratings, sweep over narrow 1555 nm gratings">
+<text x="24" y="24" class="h">Wavelength plan: two gratings per site, one per laser</text>
+<rect x="165.6" y="52" width="475.2" height="148" class="fband"/>
+<text x="173.6" y="68" class="q">band-pass filter 1544–1562 nm</text>
+<line x1="297.6" x2="614.4" y1="96" y2="96" class="sweep"/><line x1="297.6" x2="297.6" y1="90" y2="102" class="sweep"/><line x1="614.4" x2="614.4" y1="90" y2="102" class="sweep"/>
+<text x="456.0" y="88" class="s" text-anchor="middle">swept laser 1549–1561 nm</text>
+<path d="M173.6 200.0 L175.1 200.0 L176.5 199.9 L178.0 199.9 L179.5 199.8 L181.0 199.7 L182.5 199.5 L184.0 199.3 L185.5 198.9 L187.0 198.4 L188.5 197.7 L190.0 196.8 L191.5 195.5 L193.0 193.9 L194.5 191.8 L196.0 189.2 L197.5 186.0 L199.0 182.2 L200.5 177.8 L202.0 172.7 L203.5 167.1 L204.9 161.1 L206.4 154.7 L207.9 148.2 L209.4 141.9 L210.9 135.9 L212.4 130.6 L213.9 126.2 L215.4 122.8 L216.9 120.7 L218.4 120.0 L219.9 120.7 L221.4 122.8 L222.9 126.2 L224.4 130.6 L225.9 135.9 L227.4 141.9 L228.9 148.2 L230.4 154.7 L231.9 161.1 L233.3 167.1 L234.8 172.7 L236.3 177.8 L237.8 182.2 L239.3 186.0 L240.8 189.2 L242.3 191.8 L243.8 193.9 L245.3 195.5 L246.8 196.8 L248.3 197.7 L249.8 198.4 L251.3 198.9 L252.8 199.3 L254.3 199.5 L255.8 199.7 L257.3 199.8 L258.8 199.9 L260.3 199.9 L261.7 200.0 L263.2 200.0" class="gD"/>
+<path d="M426.7 200.0 L427.2 200.0 L427.6 199.9 L428.1 199.9 L428.5 199.8 L428.9 199.7 L429.4 199.5 L429.8 199.3 L430.3 198.9 L430.7 198.4 L431.2 197.7 L431.6 196.8 L432.1 195.5 L432.5 193.9 L433.0 191.8 L433.4 189.2 L433.9 186.0 L434.3 182.2 L434.8 177.8 L435.2 172.7 L435.7 167.1 L436.1 161.1 L436.6 154.7 L437.0 148.2 L437.5 141.9 L437.9 135.9 L438.4 130.6 L438.8 126.2 L439.3 122.8 L439.7 120.7 L440.2 120.0 L440.6 120.7 L441.1 122.8 L441.5 126.2 L442.0 130.6 L442.4 135.9 L442.9 141.9 L443.3 148.2 L443.7 154.7 L444.2 161.1 L444.6 167.1 L445.1 172.7 L445.5 177.8 L446.0 182.2 L446.4 186.0 L446.9 189.2 L447.3 191.8 L447.8 193.9 L448.2 195.5 L448.7 196.8 L449.1 197.7 L449.6 198.4 L450.0 198.9 L450.5 199.3 L450.9 199.5 L451.4 199.7 L451.8 199.8 L452.3 199.9 L452.7 199.9 L453.2 200.0 L453.6 200.0" class="gS"/><path d="M442.5 200.0 L443.0 200.0 L443.4 199.9 L443.9 199.9 L444.3 199.8 L444.8 199.7 L445.2 199.5 L445.7 199.3 L446.1 198.9 L446.6 198.4 L447.0 197.7 L447.5 196.8 L447.9 195.5 L448.4 193.9 L448.8 191.8 L449.3 189.2 L449.7 186.0 L450.2 182.2 L450.6 177.8 L451.1 172.7 L451.5 167.1 L452.0 161.1 L452.4 154.7 L452.9 148.2 L453.3 141.9 L453.8 135.9 L454.2 130.6 L454.7 126.2 L455.1 122.8 L455.6 120.7 L456.0 120.0 L456.4 120.7 L456.9 122.8 L457.3 126.2 L457.8 130.6 L458.2 135.9 L458.7 141.9 L459.1 148.2 L459.6 154.7 L460.0 161.1 L460.5 167.1 L460.9 172.7 L461.4 177.8 L461.8 182.2 L462.3 186.0 L462.7 189.2 L463.2 191.8 L463.6 193.9 L464.1 195.5 L464.5 196.8 L465.0 197.7 L465.4 198.4 L465.9 198.9 L466.3 199.3 L466.8 199.5 L467.2 199.7 L467.7 199.8 L468.1 199.9 L468.6 199.9 L469.0 200.0 L469.5 200.0" class="gS"/><path d="M461.0 200.0 L461.5 200.0 L461.9 199.9 L462.4 199.9 L462.8 199.8 L463.3 199.7 L463.7 199.5 L464.2 199.3 L464.6 198.9 L465.1 198.4 L465.5 197.7 L466.0 196.8 L466.4 195.5 L466.9 193.9 L467.3 191.8 L467.8 189.2 L468.2 186.0 L468.7 182.2 L469.1 177.8 L469.5 172.7 L470.0 167.1 L470.4 161.1 L470.9 154.7 L471.3 148.2 L471.8 141.9 L472.2 135.9 L472.7 130.6 L473.1 126.2 L473.6 122.8 L474.0 120.7 L474.5 120.0 L474.9 120.7 L475.4 122.8 L475.8 126.2 L476.3 130.6 L476.7 135.9 L477.2 141.9 L477.6 148.2 L478.1 154.7 L478.5 161.1 L479.0 167.1 L479.4 172.7 L479.9 177.8 L480.3 182.2 L480.8 186.0 L481.2 189.2 L481.7 191.8 L482.1 193.9 L482.6 195.5 L483.0 196.8 L483.4 197.7 L483.9 198.4 L484.3 198.9 L484.8 199.3 L485.2 199.5 L485.7 199.7 L486.1 199.8 L486.6 199.9 L487.0 199.9 L487.5 200.0 L487.9 200.0" class="gS"/>
+<line x1="218.4" x2="218.4" y1="200" y2="92" class="cl"/>
+<rect x="214.4" y="88" width="7.9" height="8" class="clr"/>
+<text x="208.4" y="86" class="s" text-anchor="end">chip 1546 nm</text>
+<line x1="60" x2="720" y1="200" y2="200" class="ax"/>
+<text x="60.0" y="216" class="q" text-anchor="middle">1540</text><text x="192.0" y="216" class="q" text-anchor="middle">1545</text><text x="324.0" y="216" class="q" text-anchor="middle">1550</text><text x="456.0" y="216" class="q" text-anchor="middle">1555</text><text x="588.0" y="216" class="q" text-anchor="middle">1560</text><text x="720.0" y="216" class="q" text-anchor="middle">1565</text>
+<text x="720" y="232" class="q" text-anchor="end">wavelength, nm</text>
+<text x="218.4" y="250" class="s" text-anchor="middle">D gratings: 1 nm wide, vibration</text>
+<text x="456.0" y="250" class="s" text-anchor="middle">S gratings: 0.3 nm, static</text>
+</svg></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Design change</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Two gratings per site: narrow 0.3 nm at 1555 nm (S), broad 1 nm at 1546 nm (D)</td><td>The chip is fixed near 1546 nm. A broad D grating keeps it in band over ±330 µε or ±40 °C; the narrow S grating keeps static accuracy.</td></tr>
+<tr><td>Sweep moved to 1549–1561 nm</td><td>Keeps the swept laser off the D gratings.</td></tr>
+<tr><td>Band-pass widened to ~20 nm</td><td>Passes the chip line and the sweep.</td></tr>
+<tr><td>1×2 source switch ahead of the 90/10 tap</td><td>Either laser drives the same AOM, EDFA and array; the HCN/interferometer arm watches whichever is active.</td></tr>
+<tr><td>Chip front end: 976 nm pump, WDM, isolator, ~37 dB pre-amp, ±300 V electrode supply</td><td>Lifts −27 dBm to +10 dBm; the electrodes tune it at ~63 MHz/V.</td></tr>
+<tr><td>90/10 split and LO arm with a few-GHz filter</td><td>Local oscillator for coherent detection; the filter removes pre-amp noise.</td></tr>
+<tr><td>50/50 splitter at circulator port 3</td><td>Echoes reach both receivers; costs 3 dB of a 41 dB margin.</td></tr>
+<tr><td>400 MHz balanced receiver and I/Q demodulator fed from the AOM drive</td><td>Recovers each echo’s phase from the 200 MHz beat. No 10 GHz stage.</td></tr>
+<tr><td>AOM driver phase-locked to the trigger clock</td><td>The I/Q reference must stay coherent with the pulse’s frequency shift.</td></tr>
+</tbody></table></div>
+<div class="eqs"><div class="eq">Δφ = 4π n ξ L ε / λ ≈ 18.6 rad per µε <span>(L = 2 m, ξ = 0.78)</span></div><div class="eq">σ<sub>φ</sub>² = 2π Δν τ <span>(τ = 19.6 ns)</span></div></div>
+<div class="two">
+<div class="scroll"><table>
+<thead><tr><th>Source</th><th class="n">Linewidth</th><th class="n">Phase noise / shot</th><th class="n">Strain noise / shot</th></tr></thead>
+<tbody><tr class="sum"><td>Dr. Lu’s chip</td><td class="n">322 Hz</td><td class="n">6.3 mrad</td><td class="n">0.34 nε</td></tr><tr><td>RIO ORION</td><td class="n">&lt; 3 kHz</td><td class="n">≤ 19 mrad</td><td class="n">≤ 1.0 nε</td></tr><tr><td>Telecom DFB</td><td class="n">1 MHz</td><td class="n">350 mrad</td><td class="n">19 nε</td></tr></tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Vibration mode (projected)</th><th class="n">PoC 500 m</th><th class="n">5 km</th></tr></thead>
+<tbody><tr><td>Sample rate per grating</td><td class="n">200 kHz</td><td class="n">20 kHz</td></tr><tr><td>Vibration bandwidth</td><td class="n">100 kHz</td><td class="n">10 kHz</td></tr><tr><td>Noise per shot (laser + shot noise)</td><td class="n">~8 mrad, 0.4 nε</td><td class="n">same</td></tr><tr><td>Max strain rate before phase wraps</td><td class="n">~34,000 µε/s</td><td class="n">~3,400 µε/s</td></tr><tr><td>Slow drift before D grating leaves the chip line</td><td class="n">±330 µε, ±40 °C</td><td class="n">same</td></tr></tbody></table></div>
+</div>
+<p class="small">At a 2 m gauge the ORION is already adequate; the chip’s 3× lower phase noise pays off with longer gauges or lower noise floors. Rayleigh light inside each slot (27 dB below the grating) adds a slowly drifting phase error up to ~45 mrad; high-pass filtering removes most of it. Measure it early.</p>
+<h3 class="sub">Operating sequence</h3>
+<ol class="steps">
+<li><b>Static frame</b>: switch to the swept laser, 4 sweeps (0.5 s), read the photoreceiver.</li>
+<li><b>Vibration block</b>: switch to the chip, fixed wavelength, read the balanced receiver for as long as needed.</li>
+<li><b>Re-centre</b> between blocks: set the electrode bias for maximum average D-grating echo. Lock to an HCN line if one falls within the chip’s ~0.5 nm reach.</li>
+<li><b>Process</b>: I/Q → phase per slot → difference neighbouring slots → unwrap → high-pass → divide by 18.6 rad/µε.</li>
+</ol>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Chip-specific risk</th><th>Mitigation</th><th>Early sign</th></tr></thead>
+<tbody><tr><td>Tapered fibre drifts, laser mode-hops</td><td>Enclose the stage; short sessions; pigtailed package before long runs</td><td>Power steps on the pre-amp monitor</td></tr><tr><td>D gratings drift off the chip line</td><td>Broad D gratings; re-centre with the electrodes</td><td>D echo amplitude falls</td></tr><tr><td>Pump or HV noise becomes frequency noise</td><td>Quiet linear drivers; battery-backed references</td><td>Phase floor rises with a supply on</td></tr><tr><td>Polarisation fading of the LO beat</td><td>Paddle controller per session; polarisation-diversity receiver in v1</td><td>Some gratings’ beat amplitude near zero</td></tr><tr><td>High voltage on the bench</td><td>Shielded box, interlock, supervisor sign-off</td><td>—</td></tr></tbody></table></div>
+<p><b>Cost and effort:</b> about CAD 22,800 extra if bought, including +$2,000 for the paired-grating array, or about $11,800 with student builds plus ~13 student-weeks. Complexity: the chip brings back two BOTDR-style tasks, LO polarisation and a coherent receiver, but at 200 MHz rather than 10.6 GHz, plus a high-voltage supply and fibre-to-chip coupling.</p>
+<p><b>Phasing:</b> build the static PoC first. Then add the vibration path with any kHz-class laser at 1546 nm as a stand-in, so the chip is the only change when a packaged one arrives.</p>
+</section><section id="calibration">
+<h2>Calibration and power</h2>
+<div class="two">
+<div class="scroll"><table class="stack">
+<thead><tr><th>What</th><th>Method</th><th>Accept</th></tr></thead>
+<tbody><tr><td>λ axis</td><td>HCN lines + fringes, every sweep</td><td>&lt; 0.5 pm</td></tr><tr><td>Slot map</td><td>Locate each echo in one trace</td><td>All found, no overlap</td></tr><tr><td>Crosstalk</td><td>Strain one grating</td><td>Neighbours &lt; 0.5 pm</td></tr><tr><td>C<sub>T</sub></td><td>Chamber, −20 → +80 °C</td><td>R² &gt; 0.999</td></tr><tr><td>C<sub>ε</sub></td><td>1 m gauge, 0 → 2000 µε</td><td>R² &gt; 0.999</td></tr><tr><td>Baseline</td><td>Uniform temperature</td><td>Stored with settings</td></tr><tr><td>Stability</td><td>72 h, Allan deviation</td><td>Floor &lt; 2.5 pm</td></tr></tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Power (estimates)</th><th class="n">Bench</th><th class="n">Embedded</th></tr></thead>
+<tbody><tr><td>Swept laser</td><td class="n">20 W</td><td class="n">10 W</td></tr><tr><td>EDFA</td><td class="n">8 W</td><td class="n">1.5 W</td></tr><tr><td>AOM driver</td><td class="n">6 W</td><td class="n">2 W</td></tr><tr><td>Detectors</td><td class="n">2 W</td><td class="n">1 W</td></tr><tr><td>Digitiser + host</td><td class="n">60 W</td><td class="n">8 W</td></tr><tr class="sum"><td>Total</td><td class="n">~100 W</td><td class="n">~25 W</td></tr></tbody></table></div>
+</div>
+</section><div id="p2"></div><div class="parthead"><span>Part 2</span><h2>The design and its decisions</h2><p>What was chosen, against what, and what is still open.</p></div><section id="glance">
+<h2>At a glance: same pulse path, 41 dB more signal, no coherent receiver</h2>
+<p>This is a modification of the LinLab BOTDR v1, not a fresh design. The parts list and costs are the interactive table above.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Parameter</th><th>BOTDR v1</th><th>Weak-FBG v1</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Sensing</td><td>Distributed, any SMF-28</td><td>At gratings only</td><td>Needs weak-FBG array fibre</td></tr>
+<tr><td>Range</td><td>5 km</td><td>5 km (PoC 500 m)</td><td>49 µs round trip</td></tr>
+<tr><td>Spatial sampling</td><td>1 m resolution</td><td>1 grating every 2 m</td><td>2500 gratings (PoC 250)</td></tr>
+<tr><td>Measured quantity</td><td>Brillouin shift ~10.8 GHz</td><td>Bragg wavelength ~1550 nm</td><td></td></tr>
+<tr><td>Sensitivity</td><td>0.05 MHz/µε, 1.1 MHz/°C</td><td>1.2 pm/µε, ~10 pm/°C</td><td></td></tr>
+<tr><td>Signal at receiver, 5 km</td><td>−71 dBm</td><td>−30 dBm</td><td>41 dB more light</td></tr>
+<tr><td>Detection</td><td>Coherent, 2 × 12 GHz balanced</td><td>Direct, 1 × 200 MHz InGaAs</td><td></td></tr>
+<tr><td>Accuracy at 0.5 s (projected)</td><td>±9 µε, ±0.4 °C</td><td>±2.2 µε, ±0.26 °C</td><td>1σ, not measured</td></tr>
+<tr><td>Processing</td><td>GPU, 2 GB/s raw</td><td>CPU, 50 M values/s</td><td></td></tr>
+</tbody></table></div>
+</section><section id="compare">
+<h2>Complexity vs the BOTDR proof of concept: no microwave chain, ~9 points simpler out of 40</h2>
+<p>Compared against the <a href="https://claude.ai/artifact/BjFKzHoA8Mn5ZJLoCj9rRM">BOTDR proof-of-concept build plan</a>. Scores are engineering judgement, 1 = routine, 5 = hardest part of the build.</p>
+<div class="score" role="img" aria-label="Complexity scores: BOTDR 29 of 40, weak-FBG 20 of 40">
+<div class="sc-key"><span><i class="d b"></i>BOTDR PoC <b>29 / 40</b></span><span><i class="d f"></i>Weak-FBG PoC <b>20 / 40</b></span><span class="sc-ax">1 routine → 5 hardest</span></div>
+<div id="scrows"></div>
+</div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Dimension</th><th>BOTDR PoC</th><th>Weak-FBG PoC</th><th>Easier</th></tr></thead>
+<tbody>
+<tr><td>Highest signal frequency</td><td>10.6 GHz beat; 12 GHz balanced receiver, high-pass, 2 LNAs, mixer, 10.45 GHz PLL, IF board, ≥ 18 GHz cables</td><td>200 MHz photodiode straight to the digitiser</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Optical alignment</td><td>Hand-set LO polarisation; receiver pigtails matched to ~1 mm; PM fibre on the pump side</td><td>No interference on the signal path; PM optional</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Laser</td><td>Coherence over the 500 m round trip (&lt; 65 kHz; ORION &lt; 3 kHz)</td><td>12 nm mode-hop-free sweep</td><td><b class="tag k">Even</b></td></tr>
+<tr><td>Signal at receiver</td><td>≈ −70 dBm, ~10 dB single-shot SNR, ~10⁵ averages</td><td>≈ −30 dBm, ~20 dB single-shot SNR, 4 sweeps</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Finding the signal</td><td>Step the RF LO in 25 MHz until the Stokes peak appears</td><td>Grating echoes visible on the first trace</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Wavelength / frequency reference</td><td>Built in: self-heterodyne plus the 200 MHz Rayleigh beat</td><td>HCN cell + interferometer, read every sweep</td><td><b class="tag a">BOTDR</b></td></tr>
+<tr><td>Clocking</td><td>OCXO board locking LO and ADC</td><td>One trigger: sweep step, AOM, ADC</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Processing</td><td>STFT per range bin, spectral fit</td><td>Gate slots, stack, correlate</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Sensing fibre</td><td>Off-the-shelf 500 m SMF-28 ring (~$700)</td><td>Custom weak-FBG array, quoted, unknown lead time</td><td><b class="tag a">BOTDR</b></td></tr>
+<tr><td>What you get</td><td>Continuous profile every 2–5 m on plain fibre</td><td>250 point readings, ~4× better strain resolution</td><td><b class="tag k">Trade-off</b></td></tr>
+<tr><td>Line items</td><td>27</td><td>13 (+ bench, safety and patch cords, not yet itemised)</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>Team</td><td>3 people + supervisor (optics, RF, DSP)</td><td>2 people + supervisor likely (optics, analogue/FPGA + Python)</td><td><b class="tag r">FBG</b></td></tr>
+<tr><td>First result</td><td>Week 18, gated by 12–16 wk receiver lead time</td><td>~Week 12–16 (estimate), gated by AOM, laser and array lead times</td><td><b class="tag r">FBG</b></td></tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead><tr><th>Parts cost (CAD, estimates)</th><th class="n">BOTDR PoC</th><th class="n">Weak-FBG, swept</th></tr></thead>
+<tbody>
+<tr><td>Core parts</td><td class="n">42,190</td><td class="n">44,200</td></tr>
+<tr><td>Bench, laser safety, fibre cleaning (same kit)</td><td class="n">4,100</td><td class="n">~4,100</td></tr>
+<tr class="sum"><td>Total, all bought</td><td class="n">46,290</td><td class="n">~48,300</td></tr>
+<tr><td>With student builds (table above)</td><td class="n">already includes clock and IF boards</td><td class="n">~43,700</td></tr>
+</tbody></table></div>
+<p class="small">Bottom line: the weak-FBG build removes the hardest part of the BOTDR plan, the 10 GHz receiver and RF chain, along with its alignment and signal-search steps. It adds a wavelength reference and a custom fibre order. Cost is about the same as the BOTDR. The price is giving up distributed sensing on ordinary fibre.</p>
+</section><section id="changes">
+<h2>Changes from the BOTDR: laser, receiver and fibre change; pulse path and DSP stay</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Subsystem</th><th>BOTDR v1</th><th>Weak-FBG v1</th><th>Action</th></tr></thead>
+<tbody>
+<tr><td>Seed laser</td><td>RIO ORION, &lt; 3 kHz, fixed λ</td><td>Swept, ≥ 12 nm, ≤ 1 MHz</td><td><b class="tag r">Replace</b></td></tr>
+<tr><td>90/10 coupler</td><td>LO tap</td><td>90/10 tap to λ reference</td><td><b class="tag c">Change</b></td></tr>
+<tr><td>λ reference</td><td>None (self-heterodyne)</td><td>HCN cell + interferometer</td><td><b class="tag a">Add</b></td></tr>
+<tr><td>AOM cascade</td><td>2 × 200 MHz, &gt; 60 dB</td><td>Same; 1 AOM for PoC</td><td><b class="tag k">Keep</b></td></tr>
+<tr><td>EDFA</td><td>+23 dBm peak, after the AOM</td><td>CW ahead of the AOM in the PoC (+17 dBm), as in the BOTDR PoC</td><td><b class="tag c">Move</b></td></tr>
+<tr><td>ASE filter</td><td>0.8 nm DWDM</td><td>~15 nm band-pass</td><td><b class="tag r">Replace</b></td></tr>
+<tr><td>Polarisation diversity</td><td>50/50 + 2 PBS</td><td>None</td><td><b class="tag x">Remove</b></td></tr>
+<tr><td>Receiver</td><td>2 × balanced, &gt; 11 GHz</td><td>1 × InGaAs, 200 MHz</td><td><b class="tag r">Replace</b></td></tr>
+<tr><td>RF chain</td><td>10.1 GHz LO, mixer</td><td>None</td><td><b class="tag x">Remove</b></td></tr>
+<tr><td>Digitiser</td><td>1 GSa/s, 14-bit</td><td>500 MSa/s, 3 ch</td><td><b class="tag k">Keep</b></td></tr>
+<tr><td>Processing</td><td>GPU STFT</td><td>CPU gate + accumulate</td><td><b class="tag c">Simplify</b></td></tr>
+<tr><td>Sensing fibre</td><td>SMF-28</td><td>Weak-FBG array</td><td><b class="tag r">Replace</b></td></tr>
+</tbody></table></div>
+</section><section id="risks">
+<h2>Risks and open decisions</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Risk</th><th>Mitigation</th><th>Early sign</th></tr></thead>
+<tbody><tr><td>Sweep nonlinearity or mode hops</td><td>Fringes sampled every pulse; mode-hop-free spec</td><td>Fringe spacing jumps</td></tr><tr><td>Rayleigh beating above estimate</td><td>Measure in week 1; adjust R</td><td>Ripple that moves with temperature</td></tr><tr><td>Too many gratings for chosen R</td><td>Hold N·R ≤ 0.1 when ordering</td><td>Downstream peaks shrink or split</td></tr><tr><td>Pulse leakage on a big array</td><td>AOM cascade; AOM-off background</td><td>Floor rises with N</td></tr><tr><td>Home-built part becomes the bottleneck</td><td>Buy first, build in parallel, swap in</td><td>Student build slips past 4 weeks</td></tr><tr><td>AOM pulse longer than the slot</td><td>Measure pulse shape in week 1; faster AOM, SOA gate or 3 m spacing</td><td>Neighbouring slots bleed together</td></tr><tr><td>Array fibre lead time</td><td>Order in week 1</td><td>—</td></tr></tbody></table></div>
+<ul class="open"><li>Grating spacing: 2 m (needs a ≤ 5 ns-rise AOM or an SOA gate) or 3 m (works with the current 10 ns-rise AOM)?</li><li>Array spec to quote: count, spacing, R, centre λ, FWHM, coating.</li><li>Keep the ORION and coherent receiver for a vibration mode on the same array?</li><li>Strain-free reference grating string in every field cable?</li></ul>
+<p class="small">Figures are projections and order-of-magnitude prices carried over from the system design doc; none are measured on hardware.</p>
+</section><section id="team">
+<h2>Team: two students and a supervisor for static mode, part-time help for the chip</h2>
+<p>The weak-FBG build drops the BOTDR’s 10 GHz receiver and RF chain, so it needs one fewer specialist: optics, and analogue electronics with FPGA work, cover it, with signal processing in Python shared between them. Student-week figures are the build estimates from the parts table above.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>Load</th><th>Owns</th><th>Student builds</th><th>Look for</th></tr></thead>
+<tbody>
+<tr><td><b>Supervisor / principal investigator</b></td><td>Part-time</td><td>Array spec and order, laser-safety sign-off, high-voltage sign-off, design reviews, the link to Dr. Lu’s group</td><td>—</td><td>Fibre-sensing experience</td></tr>
+<tr><td><b>Optics and fibre student</b></td><td>Full-time</td><td>The bench and laser safety; swept laser, couplers, HCN cell, bought EDFA, band-pass filter, AOM optics, circulator; array acceptance and splicing; calibration runs</td><td>Sweep reference interferometer, ~2 weeks</td><td>Fusion splicing, connector care, optical test gear (power meter, OSA)</td></tr>
+<tr><td><b>Electronics and FPGA student</b></td><td>Full-time</td><td>Photoreceiver board, AOM RF driver, FPGA timing board, digitiser set-up</td><td>Photoreceiver ~3, AOM driver ~4, timing board ~2: ~9 weeks</td><td>PCB layout at 200 MHz, RF basics, Verilog or VHDL</td></tr>
+<tr><td><b>Signal processing (Python)</b></td><td>Shared, or a third part-time student</td><td>Simulator, processing pipeline, peak fitting, calibration fits, plots and reports</td><td>—</td><td>NumPy and SciPy, signal-processing coursework</td></tr>
+</tbody></table></div>
+<h3 class="sub">Adding Dr. Lu’s chip (vibration mode)</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>Load</th><th>Owns</th><th>Student builds</th></tr></thead>
+<tbody>
+<tr><td><b>Electronics and FPGA student</b> (as above)</td><td>+ ~6 weeks</td><td>Pump current driver and TEC, electrode bias supply (high voltage, supervisor sign-off)</td><td>Pump driver ~3, bias supply ~3</td></tr>
+<tr><td><b>Optics and fibre student</b> (as above)</td><td>+ ~4 weeks</td><td>Seed pre-amplifier, LO arm, source switch, return splitter</td><td>Pre-amplifier ~4</td></tr>
+<tr><td><b>Coherent-detection helper</b>, ideally from the BOTDR team</td><td>Part-time</td><td>Balanced receiver, LO polarisation, I/Q phase recovery</td><td>Balanced receiver ~3</td></tr>
+<tr><td><b>Dr. Lu’s group</b></td><td>Collaboration</td><td>The chip, its coupling stage, exact wavelength for the D gratings, noise data</td><td>—</td></tr>
+</tbody></table></div>
+<h3 class="sub">Who does what, and when</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Weeks</th><th>Optics and fibre</th><th>Electronics and FPGA</th><th>Signal processing</th></tr></thead>
+<tbody>
+<tr><td>1–2</td><td>Laser-safety training; order the array, AOM, laser, EDFA, HCN cell</td><td>Receiver schematic; Arty board bring-up</td><td>Simulator with known shifts, shadowing and noise</td></tr>
+<tr><td>3–6</td><td>Bench layout; sweep reference built and tested on the HCN lines</td><td>Receiver board out and back; FPGA timing outputs on a scope</td><td>Pipeline recovers simulated shifts</td></tr>
+<tr><td>6–10</td><td>AOM pulse shape and extinction; first traces on a short test fibre</td><td>AOM RF driver into a 50 Ω load, then the AOM</td><td>Wavelength tagging from recorded fringe and HCN traces</td></tr>
+<tr><td>10–16</td><td>Array arrives: slot map, first sweep, heat one grating</td><td>Timing locked to the digitiser; receiver respin if needed</td><td>First static result; accuracy against the budget</td></tr>
+<tr><td>16+</td><td>Calibration, 72 h stability; chip-mode optics</td><td>Chip-mode drivers</td><td>Calibration fits; phase processing for chip mode</td></tr>
+</tbody></table></div>
+<h3 class="sub">Support outside the team</h3>
+<ul><li><b>Lab or departmental laser-safety officer:</b> the EDFA output is Class 3B.</li><li><b>Machine shop:</b> the insulated interferometer box, enclosures, the high-voltage box with its interlock.</li><li><b>Grating-array supplier:</b> quote and lead time; order in week 1.</li><li><b>Whoever lends the digitiser:</b> the budget assumes a borrowed scope with segmented memory.</li></ul>
+<p class="small">Week ranges are estimates that follow the parts lead times; the first static result lands around week 12–16, as in the comparison above.</p>
+</section>
+<div id="p3"></div><div class="parthead"><span>Part 3</span><h2>Parts deep dive</h2><p>For each of the 21 parts: the physics, the specs that matter, options to buy, how to build the buildable ones, and how to test them.</p></div><section id="parts" class="wide">
+<h2>Every part: what it does, how it works, what to buy or build</h2>
+<p>Numbers match the bench pins and the parts table. Prices are order-of-magnitude estimates in CAD; get quotes. Product names are starting points to check against current datasheets.</p>
+<nav class="pchips" aria-label="Parts"><a href="#part-laser"><span class="num">1</span>Swept laser</a><a href="#part-tap"><span class="num">2</span>Couplers</a><a href="#part-hcn"><span class="num">3</span>HCN gas cell + detector</a><a href="#part-mzi"><span class="num">4</span>Sweep reference interferometer</a><a href="#part-aom"><span class="num">5</span>AOM + RF driver</a><a href="#part-edfa"><span class="num">6</span>EDFA</a><a href="#part-filter"><span class="num">7</span>Band-pass filter</a><a href="#part-circ"><span class="num">8</span>Circulator</a><a href="#part-array"><span class="num">9</span>Weak-FBG array</a><a href="#part-pr"><span class="num">10</span>Photoreceiver (static mode)</a><a href="#part-dig"><span class="num">11</span>Digitiser</a><a href="#part-trig"><span class="num">12</span>Trigger / timing board</a><a href="#part-pc"><span class="num">13</span>Host PC and software</a><a href="#part-chip"><span class="num">14</span>Dr. Lu&rsquo;s microlaser</a><a href="#part-pump"><span class="num">15</span>Pump laser, WDM + isolator</a><a href="#part-hv"><span class="num">16</span>Electrode bias supply</a><a href="#part-preamp"><span class="num">17</span>Seed pre-amplifier</a><a href="#part-loarm"><span class="num">18</span>90/10 split + LO arm</a><a href="#part-osw"><span class="num">19</span>Source switch + return splitter (chip mode)</a><a href="#part-bal"><span class="num">20</span>Balanced receiver, 400 MHz</a><a href="#part-iq"><span class="num">21</span>I/Q demodulator</a></nav>
+<h3 class="grp">Source and wavelength reference</h3><article class="pcard" id="part-laser"><header><span class="num">1</span><h4>Swept laser</h4><button type="button" class="show3d" data-id="laser">Show on bench</button></header><p class="what">The light source for static mode. Before each pulse it moves to the next wavelength step, so successive pulses sample every grating&rsquo;s reflection spectrum point by point.</p><h5>How it works</h5><p>An external-cavity diode laser tunes by changing the length or the grating angle of its cavity. &ldquo;Mode-hop-free&rdquo; means the lasing mode follows the tuning smoothly instead of jumping between cavity modes; a hop shows up as a sudden jump in the interferometer fringes and a corrupted spectrum point.</p><p>The laser itself does not need to be accurate: the reference arm (HCN cell plus interferometer) measures the true wavelength of every pulse. It needs to be smooth, repeatable within a sweep, and free of side modes.</p><p>A swept-filter source is the build-it alternative: broadband amplifier noise (ASE) passed through a piezo-tuned fibre Fabry&ndash;P&eacute;rot filter. Its light is about 0.15 nm wide and incoherent, which slightly broadens measured peaks but removes Rayleigh beating noise entirely.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Tuning range</td><td>≥ 12 nm (1549&ndash;1561 nm)</td><td>Covers 8000 µε (9.6 nm) plus margin</td></tr><tr><td>Sweep speed</td><td>~100 nm/s, or step-and-settle</td><td>12 nm in 0.12 s with one pulse per 5 pm step</td></tr><tr><td>Mode hops</td><td>None across the range</td><td>A hop corrupts every grating&rsquo;s spectrum at that point</td></tr><tr><td>Linewidth</td><td>≤ 1 MHz</td><td>Not critical for static mode</td></tr><tr><td>Side-mode suppression</td><td>> 40 dB</td><td>Side modes reflect at other wavelengths and appear as ghost peaks</td></tr><tr><td>Output power</td><td>≥ +5 dBm</td><td>Seeds the EDFA and the 10% reference tap</td></tr><tr><td>Trigger</td><td>Sweep start out, or step in</td><td>Locks pulses to wavelength steps</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Lab tunable laser (Santec, Keysight, EXFO class)</td><td>Wide range, mode-hop-free, triggers; often borrowable</td><td>30,000&ndash;60,000</td></tr><tr><td>OEM swept source made for FBG interrogators</td><td>~40 nm, 100 Hz&ndash;kHz sweeps; quote</td><td>8,000&ndash;20,000</td></tr><tr><td>Swept-filter source (build)</td><td>ASE source + Luna FFP-TF2 filter (1520&ndash;1570 nm; e.g. 19 GHz bandwidth at finesse 650) + piezo driver</td><td>5,000&ndash;8,000</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li><b>Swept-filter source (alternative, advanced):</b> use the student-built EDFA with no input as the ASE source (or a broadband ASE module).</li><li>Isolator, then the FFP-TF2 tunable filter. Drive its piezo with a triangle wave from a low-noise amplifier; it tunes one free spectral range for under ~19 V.</li><li>Boost the filtered slice with the main EDFA; the band-pass filter removes out-of-band ASE.</li><li>Sweep linearity does not matter: the HCN cell and interferometer tag every pulse&rsquo;s wavelength.</li></ol><h5>Test and accept</h5><ul><li>Sweep through the HCN cell: about 15 sharp dips (the lines inside 1549&ndash;1561 nm) should appear at their published wavelengths.</li><li>Check the interferometer fringes for discontinuities (mode hops) across the full range.</li><li>Record power versus wavelength; normalise every spectrum by it.</li></ul><h5>Pitfalls</h5><ul><li>Turn-around regions at each end of a sweep are non-linear; use the central 80%.</li><li>Back-reflections destabilise external-cavity lasers: keep an isolator at the output and APC connectors throughout.</li></ul><p class="qa"><b>Q: Why not a broadband source and a spectrometer?</b><br>A spectrometer integrates for milliseconds and cannot pick out 20 ns time slots, so it cannot separate identical gratings. Selecting the wavelength before the pulse, then timing the echoes, is what lets 250 identical gratings share one fibre.</p></article><article class="pcard" id="part-tap"><header><span class="num">2</span><h4>Couplers</h4><button type="button" class="show3d" data-id="tap">Show on bench</button></header><p class="what">Fused fibre splitters. A 90/10 coupler sends 10% of the laser light to the reference arm; a 50/50 then splits it between the gas cell and the interferometer.</p><h5>Selected parts</h5><p><a href="https://www.thorlabs.com/item/TW1550R2A1">Thorlabs TW1550R2A1</a> (90:10) for the reference tap and <a href="https://www.thorlabs.com/item/TW1550R5A1">Thorlabs TW1550R5A1</a> (50:50) to split the reference arm. Both are 1&times;2 wideband couplers in a &Oslash;3.2 &times; 75 mm steel tube with 0.8 m SMF-28 leads.</p><div class="scroll"><table class="stack"><thead><tr><th>Datasheet value</th><th>TW1550R2A1 (90:10)</th><th>TW1550R5A1 (50:50)</th></tr></thead><tbody><tr><td>Ratio tolerance</td><td>&plusmn;2.5%</td><td>&plusmn;5.0%</td></tr><tr><td>Bandwidth</td><td>1550 &plusmn; 100 nm</td><td>1550 &plusmn; 100 nm</td></tr><tr><td>Insertion loss</td><td>&le; 0.8 dB / &le; 11.5 dB</td><td>&le; 3.7 dB / &le; 3.7 dB</td></tr><tr><td>Excess loss</td><td>&lt; 0.15 dB typ.</td><td>&lt; 0.15 dB typ.</td></tr><tr><td>Uniformity</td><td>&le; 0.6 dB</td><td>&le; 0.5 dB</td></tr><tr><td>PDL</td><td>&le; 0.15 dB</td><td>&le; 0.15 dB</td></tr><tr><td>Return loss / directivity</td><td>&ge; 60 dB</td><td>&ge; 60 dB</td></tr><tr><td>Max power</td><td>1 W connectorised, 5 W spliced</td><td>1 W connectorised, 5 W spliced</td></tr><tr><td>Connectors</td><td>FC/APC, 2.0 mm narrow key</td><td>FC/APC, 2.0 mm narrow key</td></tr><tr><td>Operating temperature</td><td>&minus;40 to 85 &deg;C</td><td>&minus;40 to 85 &deg;C</td></tr></tbody></table></div><p class="small">Worst case from +5 dBm: 11.5 dB then 3.7 dB leaves ~95 &micro;W into the gas cell and ~48 &micro;W out, still plenty for the amplified detector. These 1&times;2 parts cannot be the interferometer&rsquo;s own couplers: the Mach&ndash;Zehnder needs two 2&times;2 50:50s (for example TW1550R5A2), listed in the <a href="https://claude.ai/artifact/9Azrn5vuLPZ3cE6QeJ4gSb">sweep reference shopping list</a>.</p><h5>How it works</h5><p>Two fibres are twisted, heated and stretched until their cores are close enough for light to couple between them. The split ratio depends on wavelength, so &ldquo;wideband&rdquo; types are flattened across ±40 nm.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Ratio</td><td>90/10 (±2.5%) and 50/50 (±5%)</td><td>10% gives the reference detectors twice the light of a 5% tap; the EDFA input drops only ~0.2 dB, and the EDFA runs saturated, so the launch barely changes</td></tr><tr><td>Bandwidth</td><td>Wideband, 1550 ± 40 nm</td><td>Ratio must not change across the sweep</td></tr><tr><td>Excess loss</td><td>< 0.2 dB</td><td>Selected parts: < 0.15 dB</td></tr><tr><td>Connectors</td><td>FC/APC</td><td>Reflections from flat connectors cause fringes. The selected parts are narrow key (2.0 mm): use narrow-key mating sleeves and detector adapters (SM1FCA2, not SM1FCA)</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Selected: Thorlabs TW1550R2A1, 90:10</td><td>1&times;2 wideband, FC/APC narrow key</td><td>~250, check Thorlabs</td></tr><tr class="sum"><td>Selected: Thorlabs TW1550R5A1, 50:50</td><td>1&times;2 wideband, FC/APC narrow key</td><td>~250, check Thorlabs</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Measure each output with a power meter across the sweep range.</li></ul><h5>Pitfalls</h5><ul><li>Terminate unused ports with an angled terminator; an open flat end reflects about 4% back into the system.</li></ul></article><article class="pcard" id="part-hcn"><header><span class="num">3</span><h4>HCN gas cell + detector</h4><button type="button" class="show3d" data-id="hcn">Show on bench</button></header><p class="what">A sealed cell of hydrogen cyanide gas that absorbs at fixed, known wavelengths. Its dips are the absolute ruler marks for every sweep.</p><p class="dd"><b>Decision: buy.</b> The cell (Edmund #72-200) and an amplified InGaAs detector (Thorlabs PDA class) are both bought. The detector build below is kept for reference only.</p><h5>Selected part</h5><p><a href="https://www.edmundoptics.ca/p/gas-cell-hsup13supcsup14supn-165cm-path-length-fcapc/55584/">Edmund Optics #72-200</a>, made by Wavelength References as HCN-13-H(16.5)-25-FCAPC: a hard-sealed metal housing with wedged, coated windows, single-mode fibre in and out, FC/APC on both ends. C$1,435 each at 1&ndash;4, C$1,291.50 at 5&ndash;9.</p><div class="scroll"><table class="stack"><thead><tr><th>Datasheet value</th><th>Selected cell</th></tr></thead><tbody><tr><td>Gas</td><td>H<sup>13</sup>C<sup>14</sup>N, NIST traceable; 25 Torr matches SRM 2519a</td></tr><tr><td>Path length</td><td>16.5 cm</td></tr><tr><td>Pressure</td><td>25 Torr</td></tr><tr><td>Wavelength range</td><td>1525&ndash;1565 nm</td></tr><tr><td>Transmission</td><td>&gt; 50%, fibre to fibre</td></tr><tr><td>Line width (R8, FWHM)</td><td>16 pm typical</td></tr><tr><td>Line depth (R8)</td><td>3.2 dB typical (5.5 cm cell: 1.1 dB)</td></tr><tr><td>Temperature dependence</td><td>&lt; 0.01 pm/&deg;C</td></tr><tr><td>Spectral ripple</td><td>&lt; 0.1 dB p-p in any 2 nm span</td></tr><tr><td>Lifetime</td><td>&gt; 10 years, hard sealed</td></tr><tr><td>Operating temperature</td><td>0 to +70 &deg;C</td></tr><tr><td>Connectors</td><td>FC/APC, single-mode fibre</td></tr></tbody></table></div><p class="small">Fit to this design: 16 pm lines crossed at 100 nm/s last about 160 &micro;s, so the ~2 MHz detector is ample, and &lt; 0.01 pm/&deg;C keeps the anchors well inside the 0.5 pm budget without temperature control. Housing dimensions are not published; the bench model assumes a ~19 cm metal tube, so check the drawing that ships with it.</p><h5>How it works</h5><p>H<sup>13</sup>C<sup>14</sup>N has a ladder of molecular absorption lines across about 1525&ndash;1565 nm, spaced roughly 0.8 nm apart. Their positions are set by molecular physics, not by any instrument, and are certified by NIST.</p><p>Each sweep crosses many lines. Fitting each dip&rsquo;s centre gives the true wavelength at that moment in the sweep; the interferometer fills in between.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Gas</td><td>H<sup>13</sup>C<sup>14</sup>N</td><td>The C-band reference recognised by standards bodies</td></tr><tr><td>Path length</td><td>16.5 cm (selected): ~3.2 dB deep lines</td><td>Deeper dips than the 5.5 cm cell (1.1 dB), so line centres fit more precisely</td></tr><tr><td>Pressure</td><td>25 Torr (selected): ~16 pm lines</td><td>Narrow lines give sharper anchors; 100 Torr cells give ~68 pm</td></tr><tr><td>Detector bandwidth</td><td>~2 MHz</td><td>Lines cross in microseconds at 100 nm/s</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr class="sum"><td>Selected: Edmund #72-200, HCN-13-H(16.5)-25-FCAPC</td><td>16.5 cm path, 25 Torr, 1525&ndash;1565 nm, &gt; 50% transmission, FC/APC, 0&ndash;70 &deg;C, NIST traceable</td><td>1,435 (1,291.50 at 5&ndash;9)</td></tr><tr><td>5.5 cm version, HCN-13-H(5.5)-25-FCAPC (Edmund #72-196)</td><td>Shallower lines, cheaper</td><td>~950</td></tr><tr><td>NIST SRM 2519a</td><td>Certified narrow-line reference</td><td>Higher; quote</td></tr><tr class="sum"><td>Selected: amplified InGaAs detector (Thorlabs PDA class)</td><td>Bought, so there is no amplifier to build</td><td>~550</td></tr></tbody></table></div><h5>Detector build (not chosen, for reference)</h5><ol class="bsteps"><li>Fibre-pigtailed InGaAs PIN photodiode on the cell output.</li><li>Transimpedance amplifier with a fast FET-input op-amp (for example ADA4817-1). About 150 µW enters the cell (10% tap of +5 dBm, then 50/50) and ~75 µW leaves it, so R<sub>f</sub> ≈ 15 kΩ gives ~1 V.</li><li>Set C<sub>f</sub> ≈ 1/(2π · 15 kΩ · 2 MHz) ≈ 5 pF for a 2 MHz bandwidth.</li><li>Feed one digitiser channel (decimated) or a cheap ≥ 5 MSa/s ADC.</li></ol><h5>Test and accept</h5><ul><li>Sweep and compare dip positions with the NIST line list; residuals after a linear fit should be below ~0.5 pm.</li></ul><h5>Pitfalls</h5><ul><li>Flat connectors near the cell add etalon ripple under the lines; use APC throughout.</li></ul><p class="qa"><b>Q: How accurate is it?</b><br>The line centres are certified by NIST to well below a picometre, far better than the 2.5 pm the instrument needs.</p></article><article class="pcard" id="part-mzi"><header><span class="num">4</span><h4>Sweep reference interferometer</h4><button type="button" class="show3d" data-id="mzi">Show on bench</button></header><p class="what">An interferometer whose output brightens and dims every picometre as the laser sweeps. Counting those fringes measures wavelength finely between the gas-cell marks.</p><h5>Build plan</h5><p>The chosen build is a loose-parts Mach&ndash;Zehnder: two 2&times;2 50:50 couplers, a 1.6 m FC/APC delay cord on a coil former, and DIY polarisation paddles on the short arm. The wiring and parts are below; the <a href="https://claude.ai/artifact/9Azrn5vuLPZ3cE6QeJ4gSb">sweep reference shopping list</a> is the interactive version, with a price-tier switch and order tracking.</p>
+<div class="scroll"><svg class="timing" viewBox="0 0 1080 340" role="img" aria-label="Mach-Zehnder sweep reference wiring with numbered parts">
+<rect x="20" y="148" width="110" height="64" rx="8" class="mzd"/><text x="75" y="176" text-anchor="middle" class="s">Swept laser</text><text x="75" y="196" text-anchor="middle" class="q">to sensor →</text>
+<path class="mzf" d="M130 180H160"/>
+<path class="mzf" d="M206 180H258M350 166C384 166 380 80 420 80H700C740 80 736 166 770 166M350 194C384 194 380 270 420 270H468M592 270H700C740 270 736 194 770 194M862 166H930"/>
+<path class="mzl" d="M130 180H258M350 166C384 166 380 80 420 80H700C740 80 736 166 770 166H930M350 194C384 194 380 270 420 270H700C740 270 736 194 770 194"/>
+<rect x="160" y="166" width="46" height="28" rx="6" class="mzd"/><text x="183" y="185" text-anchor="middle" class="q">90/10</text><g class="mzt"><circle cx="183" cy="140" r="13"/><text x="183" y="144.5" text-anchor="middle">1</text></g>
+<rect x="258" y="152" width="92" height="56" rx="10" class="mzd"/><text x="304" y="185" text-anchor="middle" class="s">50/50</text><text x="304" y="232" text-anchor="middle" class="q">coupler 1</text>
+<rect x="770" y="152" width="92" height="56" rx="10" class="mzd"/><text x="816" y="185" text-anchor="middle" class="s">50/50</text><text x="816" y="232" text-anchor="middle" class="q">coupler 2</text>
+<g class="mzt"><circle cx="304" cy="128" r="13"/><text x="304" y="132.5" text-anchor="middle">2</text></g><g class="mzt"><circle cx="816" cy="128" r="13"/><text x="816" y="132.5" text-anchor="middle">2</text></g>
+<path class="mzf" d="M258 194C238 194 236 230 222 240" stroke-width="5"/><rect x="208" y="236" width="18" height="14" rx="3" class="mzd"/><path class="mzf" d="M862 194C886 194 890 226 900 236" stroke-width="5"/><rect x="896" y="232" width="18" height="14" rx="3" class="mzd"/>
+<g class="mzt"><circle cx="190" cy="262" r="13"/><text x="190" y="266.5" text-anchor="middle">8</text></g><g class="mzt"><circle cx="930" cy="262" r="13"/><text x="930" y="266.5" text-anchor="middle">8</text></g>
+<circle cx="460" cy="80" r="22" class="mzd"/><line x1="446" y1="80" x2="474" y2="80" stroke="#f2c200" stroke-width="5"/><circle cx="520" cy="80" r="22" class="mzd"/><line x1="506" y1="80" x2="534" y2="80" stroke="#f2c200" stroke-width="5"/><circle cx="580" cy="80" r="22" class="mzd"/><line x1="566" y1="80" x2="594" y2="80" stroke="#f2c200" stroke-width="5"/>
+<text x="520" y="42" text-anchor="middle" class="s">short arm, paddles</text><g class="mzt"><circle cx="624" cy="48" r="13"/><text x="624" y="52.5" text-anchor="middle">6</text></g>
+<ellipse cx="530" cy="270" rx="62" ry="36" fill="none" stroke="#f2c200" stroke-width="5"/><ellipse cx="530" cy="270" rx="48" ry="26" fill="none" stroke="#f2c200" stroke-width="5"/><text x="530" y="326" text-anchor="middle" class="s">long arm, 1.6 m delay cord</text><g class="mzt"><circle cx="612" cy="236" r="13"/><text x="612" y="240.5" text-anchor="middle">3</text></g>
+<ellipse cx="530" cy="270" rx="34" ry="16" class="mzd"/><g class="mzt"><circle cx="530" cy="270" r="13"/><text x="530" y="274.5" text-anchor="middle">4</text></g>
+<rect x="220" y="172" width="24" height="16" rx="4" class="mzs"/><rect x="648" y="72" width="24" height="16" rx="4" class="mzs"/><rect x="428" y="262" width="24" height="16" rx="4" class="mzs"/><rect x="648" y="262" width="24" height="16" rx="4" class="mzs"/><rect x="884" y="158" width="24" height="16" rx="4" class="mzs"/>
+<g class="mzt"><circle cx="232" cy="150" r="13"/><text x="232" y="154.5" text-anchor="middle">5</text></g><g class="mzt"><circle cx="660" cy="50" r="13"/><text x="660" y="54.5" text-anchor="middle">5</text></g>
+<circle cx="950" cy="166" r="18" class="mzd"/><path d="M942 160L954 166L942 172Z" fill="currentColor" style="fill:var(--ink)"/><path d="M968 166H1010" stroke="var(--ink)" stroke-width="2"/><text x="1014" y="171" class="q">to amp</text><text x="950" y="132" text-anchor="middle" class="s">photodiode</text><g class="mzt"><circle cx="1000" cy="128" r="13"/><text x="1000" y="132.5" text-anchor="middle">7</text></g>
+</svg></div>
+<p class="small">Yellow: fibre. Green: FC/APC narrow-key mating sleeves. Orange dashes: light. Part 9, the connector cleaner, is a tool and not drawn.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Part</th><th class="n">Qty</th><th>Required specs</th><th>Buy this</th><th class="n">Generic / lab</th></tr></thead><tbody>
+<tr><td>1</td><td>90/10 tap coupler</td><td class="n">1</td><td>90:10 ±2.5%; flat over 1549–1561 nm; excess loss &lt; 0.2 dB; directivity ≥ 55 dB; FC/APC narrow key</td><td>Thorlabs TW1550R2A1, the same tap as part 2 above, so order it once</td><td class="n">35 / 250</td></tr>
+<tr><td>2</td><td>2×2 coupler, 50:50</td><td class="n">2</td><td>2×2 (four leads); 50:50 ±5%, so 45:55 still gives &gt; 99% contrast; flat over the sweep; excess loss &lt; 0.2 dB; PDL ≤ 0.15 dB; FC/APC narrow key on all four</td><td>Selected: <a href="https://www.thorlabs.com/item/TW1550R5A2">Thorlabs TW1550R5A2</a> (2×2, Ø3.2 × 70 mm, 0.8 m leads; meets every spec). Feed coupler 1 from the white port.</td><td class="n">80 / 490</td></tr>
+<tr><td>3</td><td>Delay patch cord</td><td class="n">1</td><td>1.6 m path difference ±5 cm (~1.0 pm fringes, 100 kHz at 100 nm/s); SMF-28 or G.657.A1; FC/APC both ends, ≤ 0.3 dB, return loss ≥ 60 dB; within the ~65 m coherence of a 1 MHz laser</td><td>Custom-length simplex single-mode cord; a stock 1.5 m or 2 m also works</td><td class="n">8 / 60</td></tr>
+<tr><td>4</td><td>Coil former</td><td class="n">1</td><td>≥ 60 mm across for SMF-28, ≥ 30 mm for G.657.A1; adds ≤ 0.5 dB; loose wind, no crossings</td><td>Plastic spool or 3D-printed drum, Kapton tape</td><td class="n">10 / 10</td></tr>
+<tr><td>5</td><td>FC/APC mating sleeves</td><td class="n">6</td><td>FC/APC narrow key 2.0 mm; zirconia split sleeve; ≤ 0.3 dB per joint; return loss ≥ 60 dB</td><td>Five joints plus a spare; wide-key sleeves misalign angled connectors</td><td class="n">36 / 122</td></tr>
+<tr><td>6</td><td>Polarisation paddles</td><td class="n">1</td><td>λ/4, λ/2, λ/4 at 1550 nm; sized for 900 µm SMF-28, bend loss ≤ 0.2 dB; turn ±90° and hold; reach &gt; 50% visibility</td><td>DIY: three 3D-printed paddles on a rod, on the short arm</td><td class="n">15 / 15</td></tr>
+<tr><td>7</td><td>InGaAs photodiode</td><td class="n">1</td><td>≥ 0.85 A/W at 1550 nm; ≤ 2 pF; dark current ≤ 5 nA; ≥ 1 MHz with the amplifier; FC/APC narrow key</td><td>Pigtailed PIN for the DIY amplifier, or a Thorlabs PDA10CS2 at 20 dB with an SM1FCA2 adapter</td><td class="n">45 / 45</td></tr>
+<tr><td>8</td><td>FC dust caps</td><td class="n">1 pack</td><td>Fit FC connectors; at least two (spare ports of couplers 1 and 2)</td><td>Pack of 10 or more</td><td class="n">5 / 5</td></tr>
+<tr><td>9</td><td>Connector cleaner</td><td class="n">1</td><td>2.5 mm ferrules; cleans angled APC faces; ≥ 500 cleans</td><td>One-click push-to-clean tool</td><td class="n">35 / 35</td></tr>
+<tr class="sum"><td></td><td>Total</td><td></td><td></td><td>Tap included; it is shared with part 2</td><td class="n">269 / 1,032</td></tr>
+</tbody></table></div>
+<p class="small">Prices from the shopping list: mostly estimates, a few list prices (Dec 2026); check before ordering. Not included: photodiode amplifier parts, ±5 V supply, plate, foam box and thermistor.</p><h5>How it works</h5><p>Light is split into two arms that differ in length by ΔL and recombined. The output follows 1 + cos(2π n ΔL / λ), so one fringe passes every FSR = λ²/(n ΔL).</p><p>With ΔL ≈ 1.6 m, FSR ≈ 1 pm. At 100 nm/s that is a 100 kHz fringe signal, sampled at ≥ 1 MSa/s.</p><p>Software takes the phase of the fringe signal (Hilbert transform), unwraps it, and converts it to λ(t); the HCN fits set the absolute offset each sweep.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Fringe spacing</td><td>~1 pm (ΔL ≈ 1.6 m)</td><td>Fine enough to interpolate to 0.1 pm</td></tr><tr><td>Fringe visibility</td><td>> 50%</td><td>Polarisation drift fades fringes</td></tr><tr><td>Thermal isolation</td><td>Insulated box</td><td>Arm length drifts ~16 µm/K over 1.6 m</td></tr><tr><td>Detector bandwidth</td><td>≥ 1 MHz</td><td>100 kHz fringes</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Commercial fibre etalon</td><td>Fixed FSR, usually 25&ndash;100 GHz (0.2&ndash;0.8 nm); needs interpolation</td><td>~2,000</td></tr><tr class="sum"><td>Selected: student-built Mach&ndash;Zehnder</td><td>Two 2&times;2 50:50 couplers, 1.6 m delay cord, paddles; see the <a href="https://claude.ai/artifact/9Azrn5vuLPZ3cE6QeJ4gSb">shopping list</a></td><td>~350</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Chosen layout: a Mach&ndash;Zehnder with polarisation paddles on the short arm. A Michelson with two Faraday rotator mirrors holds visibility better, but its mirrors and isolator cost more than the whole budget.</li><li>Add the 1.6 m delay cord to the long arm (ΔL ≈ 1.6 m, ~1 pm fringes).</li><li>Coil both arms loosely in a foam-filled aluminium box.</li><li>Photodiode and a ~2 MHz transimpedance amplifier (the HCN detector build is the template).</li><li>Software: band-pass the fringe signal, Hilbert transform, unwrap, scale by FSR/2π, anchor to HCN line centres.</li></ol><h5>Test and accept</h5><ul><li>Measure the wavelength gap between two HCN lines by counting fringes; it should match the NIST spacing to < 0.5 pm.</li></ul><h5>Pitfalls</h5><ul><li>A Mach&ndash;Zehnder fades as fibre birefringence drifts: re-trim the paddles each session and keep the box still and insulated. Move to Faraday mirrors if visibility will not hold above 50%.</li><li>Vibration on the box shows as fringe jitter.</li></ul><p class="qa"><b>Q: Why both a gas cell and an interferometer?</b><br>The gas cell is absolute but its marks are ~0.8 nm apart. The interferometer is fine-grained but only relative. Together they give absolute wavelength at every pulse.</p></article><article class="pcard" id="part-osw"><header><span class="num">19</span><h4>Source switch + return splitter (chip mode)</h4><button type="button" class="show3d" data-id="osw">Show on bench</button></header><p class="what">An optical switch chooses which laser, swept or chip, drives the shared pulse path. A 50/50 coupler at the circulator sends returning echoes to both receivers.</p><h5>How it works</h5><p>A MEMS switch tilts a micro-mirror to steer light between output fibres; it switches in milliseconds and holds position between blocks. The return splitter is a passive coupler, so no switching is needed on the receive side.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Switch crosstalk</td><td>> 50 dB</td><td>The idle laser must not leak into the array</td></tr><tr><td>Insertion loss</td><td>< 1 dB</td><td></td></tr><tr><td>Switching time</td><td>≤ 10 ms</td><td>Only switched between blocks</td></tr><tr><td>Splitter loss</td><td>3 dB per branch</td><td>Affordable: 41 dB of signal margin</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>1×2 MEMS fibre switch, 1550 nm, FC/APC with driver board</td><td>Several vendors; FPGA drives it</td><td>500&ndash;700</td></tr><tr><td>50/50 wideband coupler</td><td>Stock</td><td>~200</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Measure crosstalk with a power meter on the idle port.</li></ul><h5>Pitfalls</h5><ul><li>Latching switches keep state on power loss; non-latching ones reset, so set the default to the static laser.</li></ul></article><h3 class="grp">Pulse path</h3><article class="pcard" id="part-edfa"><header><span class="num">6</span><h4>EDFA</h4><button type="button" class="show3d" data-id="edfa">Show on bench</button></header><p class="what">An erbium-doped fibre amplifier. It boosts the laser while it is still continuous, before the AOM, to about +17 dBm.</p><p class="dd">Visual explainer: <a href="https://claude.ai/artifact/Q1QuMJrmrSksm8akwnPhTf">How the EDFA works</a>.</p><p class="dd"><b>Decision: buy.</b> A commercial C-band EDFA (Thorlabs EDFA100P or an Amonics or Edmund 100 mW unit, by quote). The student build below is kept for reference only.</p><h5>How it works</h5><p>Erbium ions in the fibre core are pumped by a 980 nm diode into an excited state; 1530&ndash;1565 nm light passing through stimulates them to emit, so the signal grows. Spontaneous emission that is also amplified (ASE) is the noise.</p><p>The excited state lives about 10 ms, so an EDFA responds to average power. Fed with 10 ns pulses at a 1-in-5,000 duty cycle, it would store energy and fill the gaps with ASE. Run continuously ahead of the AOM, it stays steadily saturated and the AOM blocks its ASE between pulses. The BOTDR PoC made the same choice.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Output</td><td>≥ +17 dBm CW (PoC); +23 dBm for 5 km</td><td>Gives ~+13 dBm peak after AOM and couplers</td></tr><tr><td>Input range</td><td>−10 to +5 dBm</td><td>Matches the laser</td></tr><tr><td>Noise figure</td><td>≤ 6 dB</td><td></td></tr><tr><td>Connectors</td><td>FC/APC, isolated input and output</td><td>Reflections can make it lase</td></tr><tr><td>Safety</td><td>Class 3B output</td><td>Eyewear, interlock</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Thorlabs EDFA100P (PM)</td><td>From the BOTDR plan</td><td>~8,000&ndash;9,000</td></tr><tr><td>Amonics or Edmund 100 mW EDFA</td><td>Quote</td><td>~6,000&ndash;9,000</td></tr><tr><td>Student build (not chosen)</td><td>Parts below; needs a fusion splicer</td><td>~2,500</td></tr></tbody></table></div><h5>Student build (not chosen, for reference)</h5><ol class="bsteps"><li>Parts: 2&ndash;5 m erbium-doped fibre (for example Thorlabs M-series or nLIGHT Liekki Er), 976 nm 200&ndash;500 mW butterfly pump with driver and TEC, 980/1550 WDM, two 1550 nm isolators, two 1% taps with monitor photodiodes.</li><li>Layout (forward pumped): input isolator → tap → WDM (pump in) → erbium fibre → output isolator → tap.</li><li>Splice with the splicer&rsquo;s erbium-fibre program; start long and cut back to maximise gain near 1555 nm.</li><li>Expect 30&ndash;50% pump-to-signal efficiency: 50 mW out needs roughly 150 mW of pump.</li><li>Enclose it, add a key interlock on the pump driver, label it Class 3B.</li></ol><h5>Test and accept</h5><ul><li>Gain versus input power at 1555 nm.</li><li>ASE spectrum on an optical spectrum analyser.</li><li>Output stability over 1 hour.</li></ul><h5>Pitfalls</h5><ul><li>Any reflection at both ends can make it lase: isolators and APC connectors are mandatory.</li><li>Erbium-fibre splices are lossy if done with the standard program.</li></ul><p class="qa"><b>Q: Can we leave it out?</b><br>On 500 m, yes: about 8 dB single-shot SNR instead of 20 dB, recovered by averaging the ~10× more pulses per second the short fibre allows.</p></article><article class="pcard" id="part-filter"><header><span class="num">7</span><h4>Band-pass filter</h4><button type="button" class="show3d" data-id="filter">Show on bench</button></header><p class="what">A thin-film filter between the EDFA and the AOM. It passes the sweep band and blocks amplifier noise outside it.</p><h5>How it works</h5><p>A stack of dielectric layers reflects everything outside a designed pass band. With the EDFA ahead of the AOM, the AOM already blocks ASE between pulses; the filter only removes out-of-band ASE that rides inside each pulse.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Pass band</td><td>1549&ndash;1561 nm (static); 1544&ndash;1562 nm with the chip</td><td>Must pass every wavelength used</td></tr><tr><td>Insertion loss</td><td>< 1 dB</td><td></td></tr><tr><td>Out-of-band rejection</td><td>> 30 dB</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Custom thin-film band-pass, FC/APC</td><td>Quote; exact band</td><td>~1,000</td></tr><tr><td>C-band filter (1528&ndash;1565 nm)</td><td>Stock, wider than needed</td><td>~300&ndash;600</td></tr><tr><td>CWDM channel</td><td>~13 nm wide, slightly too narrow for this plan</td><td>~200</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Transmission versus wavelength with the swept laser and a power meter.</li></ul></article><article class="pcard" id="part-aom"><header><span class="num">5</span><h4>AOM + RF driver</h4><button type="button" class="show3d" data-id="aom">Show on bench</button></header><p class="what">An acousto-optic modulator. A 200 MHz sound wave in a crystal deflects light into the output fibre only while the RF is on; 10 ns of RF makes a 10 ns optical pulse.</p><h5>Build plan</h5><p>The AOM is bought; the student builds the RF driver chain: two synthesiser boards, a splitter, two switches, an amplifier and attenuators. The wiring and parts are below; the <a href="https://claude.ai/artifact/QmmAxbyJqKxQZ15cFezSPi">AOM pulse gate shopping list</a> is the interactive version, with a build-or-buy driver switch, a pulse timing figure and order tracking.</p>
+<div class="scroll"><svg class="timing" viewBox="0 0 1080 370" role="img" aria-label="AOM gate wiring: synthesisers, splitter, two RF switches, amplifier and pad driving the AOM between the EDFA and the circulator">
+<rect x="20" y="44" width="110" height="52" rx="8" class="mzd" stroke-dasharray="4 3"/><text x="75" y="75" text-anchor="middle" class="s">10 MHz clock</text>
+<rect x="420" y="126" width="190" height="40" rx="8" class="mzd" stroke-dasharray="4 3"/><text x="515" y="151" text-anchor="middle" class="s">FPGA TTL gate</text>
+<path class="mzr" d="M130 70H170M290 70H330M380 70H420M500 70H530M610 70H650M730 70H770M820 70H900V194H560V212M75 96V152H170M460 126V92M570 126V92"/>
+<path class="mzr" d="M355 88V222" stroke-dasharray="5 4"/><text x="345" y="244" text-anchor="end" class="q">200 MHz ref to I/Q</text>
+<text x="230" y="200" text-anchor="middle" class="q">LO to ADL5387</text>
+<rect x="20" y="247" width="110" height="52" rx="8" class="mzd" stroke-dasharray="4 3"/><text x="75" y="270" text-anchor="middle" class="s">EDFA</text><text x="75" y="288" text-anchor="middle" class="q">CW in</text>
+<rect x="880" y="247" width="180" height="52" rx="8" class="mzd" stroke-dasharray="4 3"/><text x="970" y="270" text-anchor="middle" class="s">To circulator</text><text x="970" y="288" text-anchor="middle" class="q">and the gratings</text>
+<path class="mzf" d="M130 273H440M680 273H740M810 273H880"/>
+<path class="mzl" d="M130 273H880"/>
+<rect x="170" y="44" width="120" height="52" rx="8" class="mzd"/><text x="230" y="75" text-anchor="middle" class="s">Synth 200 MHz</text><rect x="170" y="126" width="120" height="52" rx="8" class="mzd"/><text x="230" y="157" text-anchor="middle" class="s">Synth 400 MHz</text>
+<g class="mzt"><circle cx="230" cy="26" r="13"/><text x="230" y="30.5" text-anchor="middle">2</text></g><g class="mzt"><circle cx="310" cy="118" r="13"/><text x="310" y="122.5" text-anchor="middle">2</text></g>
+<rect x="330" y="52" width="50" height="36" rx="6" class="mzd"/><text x="355" y="75" text-anchor="middle" class="q">split</text><g class="mzt"><circle cx="355" cy="30" r="13"/><text x="355" y="34.5" text-anchor="middle">3</text></g>
+<rect x="420" y="48" width="80" height="44" rx="6" class="mzd"/><text x="460" y="75" text-anchor="middle" class="s">SW 1</text><rect x="530" y="48" width="80" height="44" rx="6" class="mzd"/><text x="570" y="75" text-anchor="middle" class="s">SW 2</text><g class="mzt"><circle cx="515" cy="26" r="13"/><text x="515" y="30.5" text-anchor="middle">4</text></g>
+<path d="M650 40L730 70L650 100Z" class="mzd"/><text x="676" y="75" text-anchor="middle" class="q">1–2 W</text><g class="mzt"><circle cx="700" cy="26" r="13"/><text x="700" y="30.5" text-anchor="middle">5</text></g>
+<rect x="770" y="58" width="50" height="24" rx="4" class="mzd"/><text x="795" y="75" text-anchor="middle" class="q">pad</text><g class="mzt"><circle cx="795" cy="34" r="13"/><text x="795" y="38.5" text-anchor="middle">6</text></g>
+<rect x="440" y="226" width="240" height="94" rx="10" class="mzd"/><rect x="510" y="212" width="100" height="14" rx="3" style="fill:light-dark(#5b3fc4,#a993ff)"/>
+<g style="stroke:light-dark(#5b3fc4,#a993ff)" stroke-width="2"><line x1="522" y1="238" x2="598" y2="238" opacity=".9"/><line x1="522" y1="252" x2="598" y2="252" opacity=".78"/><line x1="522" y1="266" x2="598" y2="266" opacity=".66"/><line x1="522" y1="280" x2="598" y2="280" opacity=".54"/><line x1="522" y1="294" x2="598" y2="294" opacity=".42"/><line x1="522" y1="308" x2="598" y2="308" opacity=".3"/></g>
+<text x="452" y="310" class="q">AOM</text><text x="610" y="310" class="q">sound</text><g class="mzt"><circle cx="700" cy="236" r="13"/><text x="700" y="240.5" text-anchor="middle">1</text></g>
+<rect x="740" y="255" width="70" height="36" rx="6" class="mzd" stroke-dasharray="5 4"/><text x="775" y="278" text-anchor="middle" class="q">SOA opt.</text><g class="mzt"><circle cx="775" cy="234" r="13"/><text x="775" y="238.5" text-anchor="middle">8</text></g>
+<path class="mzf" d="M712 276C722 300 726 340 744 340" stroke-width="4" stroke-dasharray="6 5"/><circle cx="762" cy="340" r="16" class="mzd"/><path d="M755 334L767 340L755 346Z" style="fill:var(--ink)"/><text x="788" y="345" class="q">fast photodiode, test only</text><g class="mzt"><circle cx="962" cy="340" r="13"/><text x="962" y="344.5" text-anchor="middle">7</text></g>
+</svg></div>
+<p class="small">Yellow: fibre. Violet: RF coax (50 Ω SMA). Orange dashes: light. Dashed boxes are other parts of the build.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Part</th><th class="n">Qty</th><th>Required specs</th><th>Buy this</th><th class="n">Build / vendor driver</th></tr></thead><tbody>
+<tr><td>1</td><td>Fibre-coupled AOM, 200 MHz</td><td class="n">1</td><td>1550 nm, +200 MHz shift; extinction ≥ 50 dB (≥ 60 dB for 2500 gratings); rise ≤ 10 ns for 3 m spacing, ≤ 5 ns for 2 m; ≥ 100 mW optical; FC/APC narrow key; 50 Ω RF</td><td>G&amp;H Fiber-Q 1550 nm 200 MHz by quote (10 ns rise, SMF-28, 2.5 W RF max); Brimrose for a 5 ns part. Ask for PM fibre, guaranteed 1550 nm extinction, and a vendor driver that takes external RF</td><td class="n">5,000 / 6,000</td></tr>
+<tr><td>2</td><td>PLL synthesiser boards</td><td class="n">2</td><td>200 and 400 MHz locked to an external 10 MHz; spurs ≥ 60 dBc; SMA, ≥ 0 dBm; SPI control</td><td>ADI EVAL-ADF4351EB1Z. One chip cannot give 200 and 400 MHz at once; rework each for the 10 MHz input</td><td class="n">440 / 440</td></tr>
+<tr><td>3</td><td>2-way RF splitter</td><td class="n">1</td><td>Covers 200 MHz, 0°, 50 Ω; port isolation ≥ 20 dB; ~3.5 dB loss</td><td>Mini-Circuits ZFSC-2 family; check the band</td><td class="n">70 / 70</td></tr>
+<tr><td>4</td><td>Absorptive RF switches</td><td class="n">2</td><td>TTL, 50 Ω; ≥ 60 dB isolation at 200 MHz for the pair; ≤ 20 ns switching; low video leakage</td><td>Mini-Circuits ZASWA-2-50DRA+ (~95 dB typical at 200 MHz, ±5 V); terminate the unused port</td><td class="n">360 / in driver</td></tr>
+<tr><td>5</td><td>RF power amplifier</td><td class="n">1</td><td>Covers 200 MHz, class A; 1–2 W into the AOM, never above its 2.5 W maximum; clean 10 ns edges; heat-sunk</td><td>Mini-Circuits ZHL-03-5WF+ (5 W, 24 V, long lead). Pad it below the AOM rating and check into a 50 Ω load first</td><td class="n">1,100 / in driver</td></tr>
+<tr><td>6</td><td>Attenuators, DC blocks, cables</td><td class="n">1 kit</td><td>3, 6, 10, 20 dB SMA pads, ≥ 2 W after the amplifier; DC blocks on switch ports; 50 Ω cables</td><td>Mini-Circuits pads, SMA DC blocks, 15–30 cm cables</td><td class="n">150 / 150</td></tr>
+<tr><td>7</td><td>Fast InGaAs photodiode (test)</td><td class="n">1</td><td>≥ 1 GHz (rise ≤ 0.5 ns); FC/APC input</td><td>Thorlabs DET08CFC, or the lab&rsquo;s own ≥ 1 GHz detector</td><td class="n">450 / 450</td></tr>
+<tr><td>8</td><td>SOA gate (optional)</td><td class="n">1</td><td>~1 ns switching; ≥ 50 dB extinction; filter its ASE</td><td>Thorlabs SOA1013SXS plus a butterfly controller; only if a fast AOM is still too slow</td><td class="n">2,600 / 2,600</td></tr>
+<tr class="sum"><td></td><td>Total without the SOA</td><td></td><td></td><td></td><td class="n">7,570 / 7,110</td></tr>
+</tbody></table></div>
+<p class="small">CAD estimates from the shopping list (Dec 2026); the AOM and amplifier need quotes. Not included: FPGA, 10 MHz reference, ADL5387, EDFA, ±5 V and 24 V supplies. The budget at the top still uses C$4,400 with a student-built driver and C$6,000 bought; the shopping list prices the student driver at about C$2,100 once a real amplifier is included.</p><h5>How it works</h5><p>The RF signal drives a piezo transducer that launches an acoustic wave through the crystal. The wave acts as a moving grating, diffracting part of the light into a first-order beam shifted up by 200 MHz, which is the only beam coupled into the output fibre.</p><p>With RF off there is no first-order beam at all, which is why AOMs reach 50+ dB extinction while electro-optic modulators manage 20&ndash;25 dB.</p><p>Rise time is set by how long the sound takes to cross the light beam, typically 5&ndash;10 ns in fibre AOMs. The BOTDR PoC notes its G&amp;H AOM rises in 10 ns, so a 10 ns pulse would come out triangular and about 20 ns long, too long for 19.6 ns slots.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Extinction</td><td>≥ 50 dB (PoC); ≥ 60 dB for 2500 gratings</td><td>Leaked light reflects off every grating at once</td></tr><tr><td>Rise time</td><td>≤ 5 ns for 2 m spacing; ≤ 10 ns for 3 m</td><td>The pulse must fit inside one time slot</td></tr><tr><td>Frequency shift</td><td>200 MHz</td><td>Becomes the beat frequency in chip mode</td></tr><tr><td>Optical power</td><td>≥ 100 mW handling</td><td>The EDFA is upstream</td></tr><tr><td>Gate input</td><td>TTL, from the FPGA</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>G&amp;H Fiber-Q 200 MHz PM AOM + driver</td><td>From the BOTDR plan; 10 ns rise</td><td>~6,000</td></tr><tr><td>Faster fibre AOM (≤ 5 ns rise)</td><td>Check vendor rise-time specs; needed for 2 m spacing</td><td>~5,000&ndash;8,000</td></tr><tr><td>SOA gate after the AOM</td><td>Sub-ns edges, extra gain; adds ASE</td><td>~2,000&ndash;4,000</td></tr><tr class="sum"><td>Selected: student-built driver</td><td>Buy the AOM only; driver parts in the <a href="https://claude.ai/artifact/QmmAxbyJqKxQZ15cFezSPi">AOM shopping list</a></td><td>~2,100 for the driver</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>200 MHz source: an EVAL-ADF4351EB1Z locked to the 10 MHz clock, so the shift stays coherent with the I/Q reference in chip mode. A second board makes the 400 MHz LO, since one chip cannot give both.</li><li>Gate: two Mini-Circuits ZASWA-2-50DRA+ absorptive switches in series (~95 dB typical each at 200 MHz), driven by the FPGA pulse. RF leakage when &ldquo;off&rdquo; becomes optical leakage; board and cable leakage, not the switches, usually sets the limit.</li><li>Power amplifier: Mini-Circuits ZHL-03-5WF+ (5 W), padded so the AOM sees its rated 1&ndash;2 W and never more than its 2.5 W maximum. Check it into a 50 &Omega; load before connecting the AOM.</li><li>Split the 200 MHz before the switches for the chip-mode I/Q reference; the second board&rsquo;s 400 MHz drives the ADL5387.</li><li>Heat-sink the amplifier; average power is low because the duty cycle is tiny.</li></ol><h5>Test and accept</h5><ul><li>Extinction: slow detector and scope, compare power with gate held on and off (use attenuators to stay in range).</li><li>Pulse shape with a fast photodiode: confirm the pulse fits the slot.</li><li>RF spectrum analyser on the switch output when off: leakage ≥ 60 dB below on.</li></ul><h5>Pitfalls</h5><ul><li>Keep two switches in series even though each isolates well: leakage around the board and cables is what limits extinction.</li><li>The stock G&amp;H 1550 nm part has SM, not PM, pigtails: ask for PM in the quote if the laser path is PM.</li><li>Driving the AOM above rated RF power distorts the pulse and heats the crystal.</li></ul><p class="qa"><b>Q: Why not an electro-optic modulator?</b><br>A lithium-niobate modulator gives only ~20&ndash;25 dB extinction. Leakage reflects off all gratings simultaneously, so a weak-grating array needs the 50+ dB an AOM provides.</p></article><article class="pcard" id="part-circ"><header><span class="num">8</span><h4>Circulator</h4><button type="button" class="show3d" data-id="circ">Show on bench</button></header><p class="what">A one-way optical roundabout: light entering port 1 leaves port 2 into the sensing fibre, and echoes returning to port 2 leave by port 3 to the detector.</p><h5>How it works</h5><p>Inside, a Faraday rotator turns the polarisation by 45° in a direction that does not reverse with the light, and birefringent crystals steer the two directions apart. That non-reciprocity separates outgoing and returning light.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Insertion loss</td><td>< 1 dB per pass</td><td></td></tr><tr><td>Isolation</td><td>> 40 dB</td><td></td></tr><tr><td>Directivity 1 → 3</td><td>> 50 dB</td><td>Direct leakage of the pulse into the detector</td></tr><tr><td>Type</td><td>Polarisation-insensitive, SM, FC/APC</td><td>Echo polarisation is random</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Newport F-CIR-15-P-FA</td><td>From the BOTDR plan</td><td>~600</td></tr><tr><td>Any 1550 nm polarisation-insensitive 3-port circulator</td><td>Stock from several vendors</td><td>600&ndash;1,200</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Measure loss on each path and leakage 1 → 3 with a power meter.</li></ul><h5>Pitfalls</h5><ul><li>Add 50&ndash;100 m of plain lead-in fibre before the first grating, so the circulator leakage and connector reflections have died away before slot 1.</li></ul></article><h3 class="grp">Sensing fibre</h3><article class="pcard" id="part-array"><header><span class="num">9</span><h4>Weak-FBG array</h4><button type="button" class="show3d" data-id="array">Show on bench</button></header><p class="what">The sensors: gratings written into the fibre at regular intervals, each reflecting about 0.01% of the light near its Bragg wavelength.</p><h5>How it works</h5><p>Each grating is a few millimetres of periodic refractive-index change (period ≈ 528 nm for 1550 nm). Part 1 covers the physics and the limits on count and reflectivity.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Count and spacing</td><td>250 at 2 m (PoC), or 167 at 3 m with a 10 ns-rise AOM</td><td>Spacing sets the time slot</td></tr><tr><td>Reflectivity</td><td>−40 dB ±2 dB (PoC); −45 dB for 2500</td><td>N · R ≤ 0.1</td></tr><tr><td>Centre wavelength</td><td>1555 ± 0.5 nm (static); 1546 nm D gratings with chip</td><td>Inside the sweep, clear of each other</td></tr><tr><td>FWHM</td><td>~0.3 nm (≈ 2.5 mm long); 1 nm for D gratings</td><td>Narrow = precise, broad = more range</td></tr><tr><td>Coating</td><td>Ormocer or polyimide for > 85 °C; acrylate otherwise</td><td>Sets temperature limit and strain transfer</td></tr><tr><td>Lead-in and ends</td><td>≥ 50 m lead-in; FC/APC; low-reflection far end</td><td>Keeps reflections out of the slots</td></tr><tr><td>Data with delivery</td><td>Reflection trace and λ map of every grating</td><td>Needed for the slot map and baseline</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Draw-tower arrays from a commercial DTG supplier</td><td>Quote with the spec above</td><td>~5,000 (PoC), quote</td></tr><tr><td>Research-group arrays</td><td>NEL-FOST (Wuhan University of Technology) has made 10 km arrays of 10,000 gratings at ~−40 dB</td><td>Collaboration</td></tr><tr><td>Short test array written on campus</td><td>Phase-mask UV writing on hydrogen-loaded fibre, 20&ndash;50 gratings, spliced</td><td>Low; slower, weaker fibre</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Only if a phase-mask UV writing station is available: hydrogen-load photosensitive fibre, strip, write each grating with short exposures stopping at ~−40 dB, recoat, splice. Useful for a 20-grating bench test while the real array is on order.</li></ol><h5>Test and accept</h5><ul><li>First trace: every slot should show an echo; compare reflectivity and wavelength with the delivery data.</li><li>Strain one grating; neighbours should not move (crosstalk).</li></ul><h5>Pitfalls</h5><ul><li>Fibre with spliced gratings is much weaker than draw-tower fibre.</li><li>A flat far end reflects 4%, far more than any grating: angle-cleave or terminate it.</li></ul><p class="qa"><b>Q: Can we reuse telecom fibre already in the ground?</b><br>No. The gratings must be written into the fibre, so field sites need new array cable.</p></article><h3 class="grp">Receivers, timing and processing</h3><article class="pcard" id="part-pr"><header><span class="num">10</span><h4>Photoreceiver (static mode)</h4><button type="button" class="show3d" data-id="pr">Show on bench</button></header><p class="what">Turns the grating echoes, about 1 µW each, into a voltage fast enough to separate echoes 19.6 ns apart.</p><h5>How it works</h5><p>An InGaAs PIN photodiode converts light to current at about 0.9 A/W at 1550 nm. A transimpedance amplifier (TIA) turns that current into voltage: V = I · R<sub>f</sub>.</p><p>Bandwidth, gain and noise trade against each other through the photodiode capacitance; a decompensated op-amp such as TI&rsquo;s OPA855 is made for exactly this.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Bandwidth</td><td>150&ndash;250 MHz</td><td>A 10 ns pulse needs ≤ 2 ns rise time</td></tr><tr><td>Noise (NEP)</td><td>≤ 10 pW/√Hz</td><td>Link budget assumes 10</td></tr><tr><td>Coupling</td><td>DC</td><td>Absolute reflectance and baseline</td></tr><tr><td>Overload recovery</td><td>Fast</td><td>The circulator leakage pulse arrives first</td></tr><tr><td>Input</td><td>FC/APC fibre</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Menlo FPD510-F</td><td>Fibre input, 250 MHz, NEP 3.2 pW/√Hz</td><td>~2,000</td></tr><tr><td>Thorlabs PDA05CF2</td><td>InGaAs, 150 MHz, free-space (add a fibre adapter)</td><td>~600</td></tr><tr><td>Thorlabs PDA015C</td><td>380 MHz, NEP 20 pW/√Hz</td><td>~700</td></tr><tr><td>Student build (below)</td><td>OPA855 TIA</td><td>~450</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Op-amp: TI OPA855: 8 GHz gain-bandwidth, stable at gain ≥ 7 V/V, 0.98 nV/√Hz, 0.6 pF input capacitance, 3.3&ndash;5.25 V supply, with OTDR among its listed uses.</li><li>Photodiode: small-area fibre-pigtailed InGaAs PIN (≤ 0.5 pF), reverse-biased from a filtered supply.</li><li>Feedback: R<sub>f</sub> = 5 kΩ with C<sub>f</sub> ≈ 0.15 pF (often just layout parasitics) gives ~200 MHz. Gain 5 kV/A turns 0.9 µA into 4.5 mV.</li><li>Post-amplifier ×10 (or a differential ADC driver) to fill the digitiser input range.</li><li>Noise: R<sub>f</sub> thermal noise ≈ 1.8 pA/√Hz plus op-amp voltage noise across the input capacitance ≈ 0.6 pA/√Hz at 100 MHz, about 2 pW/√Hz NEP, better than the 10 pW/√Hz the budget assumes.</li><li>Layout: 4-layer board, photodiode on the same side as the amplifier and as close as possible (TI&rsquo;s datasheet stresses minimising inductance there), ground plane removed under the input node, SMA output.</li></ol><h5>Test and accept</h5><ul><li>Pulse response: AOM pulse into the receiver; rise time ≤ 2 ns.</li><li>Dark noise on a spectrum analyser; compare with the estimate.</li><li>Frequency response with a modulated source or network analyser.</li></ul><h5>Pitfalls</h5><ul><li>Oscillation from layout parasitics: budget one board respin.</li><li>Too much gain saturates on the circulator leakage pulse; check recovery time.</li></ul></article><article class="pcard" id="part-dig"><header><span class="num">11</span><h4>Digitiser</h4><button type="button" class="show3d" data-id="dig">Show on bench</button></header><p class="what">Samples the photoreceiver at 500 MSa/s, one trace per pulse, and records the reference detectors alongside.</p><h5>How it works</h5><p>Each pulse produces one trace (5 µs at 500 m). At 500 MSa/s a 19.6 ns slot holds about 10 samples, enough to integrate each echo and reject noise between slots.</p><p>For the PoC, traces are captured in segmented memory and processed offline; one sweep is only ~12 MB per channel.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Sample rate</td><td>≥ 500 MSa/s</td><td>~10 samples per slot</td></tr><tr><td>Resolution</td><td>≥ 12 bit</td><td></td></tr><tr><td>Channels</td><td>3 (static), 4 preferred with chip</td><td>Signal, HCN, interferometer; or I and Q</td></tr><tr><td>Capture</td><td>Segmented, external trigger</td><td>One record per pulse</td></tr><tr><td>Clock</td><td>10 MHz reference in</td><td>Keeps timing locked</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Borrowed scope with segmented memory</td><td>Free</td><td>0</td></tr><tr><td>AlazarTech ATS9352</td><td>500 MS/s, 12-bit (per the BOTDR plan)</td><td>~10,000</td></tr><tr><td>AlazarTech ATS9373</td><td>4 GS/s, the v1 card</td><td>~20,000</td></tr><tr><td>Low-cost ADC + FPGA board (125 MSa/s)</td><td>~2.5 samples per slot; workable at 3 m spacing</td><td>~1,000&ndash;1,500</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Record the trigger and a known pulse; check sample timing stays locked over minutes.</li></ul><h5>Pitfalls</h5><ul><li>Keep the reference channels on the same clock as the signal, or wavelength tags drift.</li></ul></article><article class="pcard" id="part-trig"><header><span class="num">12</span><h4>Trigger / timing board</h4><button type="button" class="show3d" data-id="trig">Show on bench</button></header><p class="what">The metronome. One clock steps the laser, fires the AOM and starts the digitiser, so every trace lines up with a known wavelength step.</p><h5>How it works</h5><p>An FPGA counts clock cycles to generate repeatable pulses. Its serialiser (OSERDES) outputs bits at 800 Mb/s or more, giving ~1.25 ns timing resolution for the 10 ns AOM gate.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Gate width</td><td>10&ndash;30 ns, 1.25 ns steps</td><td>Pulse width</td></tr><tr><td>Repetition</td><td>20&ndash;200 kHz</td><td>Set by fibre length</td></tr><tr><td>Jitter</td><td>< 1 ns (~100 ps achievable)</td><td></td></tr><tr><td>Outputs</td><td>AOM gate, ADC trigger, laser step, switch</td><td>3.3 V/TTL with buffers</td></tr><tr><td>Reference</td><td>10 MHz in</td><td>Shared clock</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Digilent Arty A7-100T + student firmware</td><td>Used in the BOTDR plan</td><td>~400 → ~150 if one is already in the lab</td></tr><tr><td>Lab digital delay generator</td><td>If one is free</td><td>0</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Lock the FPGA clock to the 10 MHz reference with an MMCM/PLL.</li><li>Counter modules for pulse period and gate width; OSERDES for fine gate edges.</li><li>UART or USB command interface from the PC (period, width, sweep steps, mode).</li><li>Level-shift and buffer to 50 Ω SMA outputs.</li></ol><h5>Test and accept</h5><ul><li>Scope every output: widths, delays, jitter against the reference.</li></ul><h5>Pitfalls</h5><ul><li>Long unterminated cables ring; terminate at 50 Ω.</li></ul></article><article class="pcard" id="part-pc"><header><span class="num">13</span><h4>Host PC and software</h4><button type="button" class="show3d" data-id="pc">Show on bench</button></header><p class="what">Runs the capture, then turns traces into strain and temperature: gate each slot, tag wavelengths, stack spectra, find peak shifts, convert.</p><h5>How it works</h5><p>Part 1 (Processing) walks through the pipeline. For the PoC everything runs in Python with NumPy/SciPy on stored captures; gated data is only ~50 M values per second, so no GPU is needed.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Software</td><td>Python, NumPy, SciPy, digitiser SDK</td><td>Same toolchain as the BOTDR simulator</td></tr><tr><td>Storage</td><td>A few GB per test session</td><td></td></tr><tr><td>Interfaces</td><td>PCIe or USB for the digitiser; UART to the FPGA</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Existing lab workstation</td><td>Reused</td><td>0&ndash;2,000</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Start with a simulator: synthetic traces with known shifts, shadowing, leakage and noise; the pipeline must recover the shifts before hardware arrives.</li></ol><h5>Test and accept</h5><ul><li>Run the simulator as a regression test after every change.</li></ul></article><h3 class="grp">Chip mode (Dr. Lu&rsquo;s laser)</h3><article class="pcard" id="part-chip"><header><span class="num">14</span><h4>Dr. Lu&rsquo;s microlaser</h4><button type="button" class="show3d" data-id="chip">Show on bench</button></header><p class="what">An erbium-doped lithium niobate microdisk about 30 µm across that lases at one fixed wavelength near 1546 nm with a 322 Hz linewidth: the source for vibration mode.</p><h5>How it works</h5><p>From the BOTDR design doc (Lin et al., Advanced Photonics 2022): a 29.8 µm disk pumped at 968 nm; a tapered fibre placed off-centre excites a square &ldquo;polygon&rdquo; mode with Q > 10⁷, giving single-frequency lasing at 1546 nm with 37 dB side-mode suppression.</p><p>Lithium niobate is electro-optic, so voltage on on-chip electrodes tunes it: 50 pm per 100 V (≈ 63 MHz/V). Pump power also tunes it: 12.3 pm/mW (≈ 1.5 MHz per µW).</p><p>Output is only about 2 µW (−27 dBm), which is why a pre-amplifier follows.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Linewidth</td><td>322 Hz</td><td>Sets phase noise: 6.3 mrad per shot at 2 m</td></tr><tr><td>Wavelength</td><td>1546 nm, ~0.3 nm EO range</td><td>Sets the D-grating wavelength</td></tr><tr><td>Output</td><td>−27 dBm</td><td>Needs ~37 dB gain</td></tr><tr><td>Coupling</td><td>Tapered fibre on piezo stage</td><td>Mode hops if it drifts</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>From Tao Lu&rsquo;s group</td><td>Collaboration</td><td>0</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Delayed self-heterodyne linewidth check using a fibre delay and the AOM.</li><li>Power and wavelength stability over an hour on the HCN cell.</li></ul><h5>Pitfalls</h5><ul><li>Taper drift causes mode hops; a pigtailed, waveguide-coupled package is the prerequisite for long runs.</li></ul><p class="qa"><b>Q: What should we ask Dr. Lu&rsquo;s group?</b><br>A packaging timeline, frequency-noise data below 0.5 MHz offset, achievable output power, and the exact wavelength so the D gratings can be ordered to match.</p></article><article class="pcard" id="part-pump"><header><span class="num">15</span><h4>Pump laser, WDM + isolator</h4><button type="button" class="show3d" data-id="pump">Show on bench</button></header><p class="what">A 976 nm diode that powers the microdisk through a WDM coupler, followed by an isolator. Pump noise turns directly into laser frequency noise.</p><h5>How it works</h5><p>The pump excites the erbium ions in the disk. Because 1 µW of pump change shifts the chip by ~1.5 MHz, a 20 mW pump must be stable to about 1 part per million to keep frequency jitter near 30 kHz.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Wavelength</td><td>976 nm (968&ndash;980 nm)</td><td>Erbium absorption</td></tr><tr><td>Power</td><td>≥ 30 mW</td><td>Lasing threshold plus margin</td></tr><tr><td>Current noise</td><td>ppm-level</td><td>1.5 MHz per µW</td></tr><tr><td>TEC</td><td>Required</td><td>Diode wavelength drifts with temperature</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Koheron CTL200 digital laser diode controller</td><td>Low-noise driver with TEC; scriptable from Python</td><td>~1,000&ndash;1,500</td></tr><tr><td>Thorlabs butterfly driver + TEC (CLD-class)</td><td>Compact combined driver</td><td>~1,500</td></tr><tr><td>Student-built Libbrecht&ndash;Hall current source</td><td>The classic low-noise design (Rev. Sci. Instrum., 1993)</td><td>~300</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Pigtailed 976 nm butterfly diode on a heat-sunk mount.</li><li>Libbrecht&ndash;Hall-style current source: precision reference, op-amp servo, MOSFET pass element, sense resistor; slow-start and current limit.</li><li>TEC loop with a thermistor and a dedicated controller IC.</li><li>980/1550 WDM to combine pump and chip output; isolator after the chip.</li><li>Power from linear supplies or batteries during measurements.</li></ol><h5>Test and accept</h5><ul><li>Current noise across a sense resistor on a spectrum analyser.</li><li>Chip frequency noise with pump on versus a battery-powered reference.</li></ul><h5>Pitfalls</h5><ul><li>Switching supplies nearby show up as frequency spurs.</li></ul></article><article class="pcard" id="part-hv"><header><span class="num">16</span><h4>Electrode bias supply</h4><button type="button" class="show3d" data-id="hv">Show on bench</button></header><p class="what">A quiet high-voltage supply on the chip&rsquo;s electrodes. It parks the laser on the centre of the D gratings or locks it to a reference.</p><h5>How it works</h5><p>The electrodes draw almost no current, so heavy RC filtering can make the supply very quiet. At 63 MHz/V, 0.5 mV of noise is ~30 kHz of laser jitter.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Range</td><td>±300 V</td><td>Full ~0.3 nm EO tuning</td></tr><tr><td>Noise</td><td>< 0.5 mV</td><td>~30 kHz jitter</td></tr><tr><td>Control</td><td>DAC set-point from the PC</td><td>Re-centre between blocks</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Commercial low-noise HV supply</td><td>Quote</td><td>~2,000</td></tr><tr><td>Student build</td><td>HV DC-DC module + filtering</td><td>~400</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Miniature HV DC-DC module set by a DAC.</li><li>Two-stage RC filter (for example 10 MΩ with 1 µF film capacitors): the corner sits near 0.02 Hz, ideal for slow parking.</li><li>For fast locking, add a separate low-voltage correction path, capacitively coupled to the electrode.</li><li>Shielded, interlocked box; bleed resistors; supervisor sign-off.</li></ol><h5>Test and accept</h5><ul><li>Measure output noise with an AC-coupled high-voltage probe and a low-noise amplifier.</li></ul><h5>Pitfalls</h5><ul><li>High voltage: never open the box with the module powered.</li></ul></article><article class="pcard" id="part-preamp"><header><span class="num">17</span><h4>Seed pre-amplifier</h4><button type="button" class="show3d" data-id="preamp">Show on bench</button></header><p class="what">Lifts the chip&rsquo;s 2 µW to about 10 mW (+10 dBm) so it can feed the pulse path and the local oscillator.</p><h5>How it works</h5><p>A low-noise EDFA in two stages: a short, forward-pumped first stage sets the noise figure; a mid-stage isolator stops backward ASE; the second stage adds power. The BOTDR doc estimates ~26 dB/0.1 nm OSNR at this input level.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Gain</td><td>≥ 35 dB small-signal</td><td>−27 → +10 dBm</td></tr><tr><td>Noise figure</td><td>≤ 5 dB</td><td>Input is tiny</td></tr><tr><td>Output</td><td>+10 dBm</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Commercial low-noise pre-amp EDFA</td><td>Quote</td><td>~8,000</td></tr><tr><td>Student build</td><td>Two-stage version of the EDFA build</td><td>~2,500</td></tr><tr><td>Injection-lock a DFB instead</td><td>DFB inherits the chip&rsquo;s linewidth at mW power; lock-range risk</td><td>~4,000</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>As the EDFA build, with two erbium-fibre stages and an isolator between them.</li><li>Characterise noise figure with an optical spectrum analyser before use.</li></ol><h5>Test and accept</h5><ul><li>Gain and noise figure at −27 dBm input.</li></ul><h5>Pitfalls</h5><ul><li>Back-reflections into the chip can destabilise it: isolator first.</li></ul></article><article class="pcard" id="part-loarm"><header><span class="num">18</span><h4>90/10 split + LO arm</h4><button type="button" class="show3d" data-id="loarm">Show on bench</button></header><p class="what">Splits off 10% of the amplified chip light as the local oscillator, strips amplifier noise with a narrow filter, and sets its power and polarisation for mixing.</p><h5>How it works</h5><p>Coherent detection multiplies each weak echo by the strong LO: the beat current scales as √(P<sub>LO</sub> · P<sub>sig</sub>), lifting a µW echo far above receiver noise.</p><p>The beat only forms for the polarisation component that matches the LO. Each grating&rsquo;s echo has its own polarisation, so some fade; the paddle controller sets it per session, and a polarisation-diversity receiver solves it fully in v1.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Split</td><td>90/10</td><td></td></tr><tr><td>ASE filter</td><td>Few-GHz bandwidth at 1546 nm</td><td>Removes pre-amp noise that would beat into the band</td></tr><tr><td>LO power</td><td>~1 mW per diode</td><td>Below the receiver&rsquo;s 10 mW damage level</td></tr><tr><td>Polarisation</td><td>3-paddle controller</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Luna FFP-TF2 as the LO filter</td><td>High-finesse versions reach ~2.8 GHz bandwidth</td><td>~2,000</td></tr><tr><td>VOA, paddle controller, coupler</td><td>Stock</td><td>~1,100</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>LO power at the receiver; beat amplitude while turning the paddles.</li></ul><h5>Pitfalls</h5><ul><li>Too much LO saturates the balanced receiver.</li></ul></article><article class="pcard" id="part-bal"><header><span class="num">20</span><h4>Balanced receiver, 400 MHz</h4><button type="button" class="show3d" data-id="bal">Show on bench</button></header><p class="what">Mixes each grating echo with the local oscillator. The 200 MHz beat carries the optical phase between gratings, which moves with vibration.</p><h5>How it works</h5><p>Two matched photodiodes see the two outputs of a 2×2 coupler. The beat appears with opposite sign on each and adds; LO intensity noise appears with the same sign and cancels.</p><p>At a 200 MHz beat, fibre lengths need only centimetre matching, unlike the millimetre matching the BOTDR&rsquo;s 10 GHz beat demands.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>Bandwidth</td><td>≥ 400 MHz</td><td>200 MHz beat ± pulse bandwidth</td></tr><tr><td>Common-mode rejection</td><td>> 25 dB</td><td>Cancels LO noise</td></tr><tr><td>Damage</td><td>≥ 10 mW per diode</td><td></td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>Thorlabs PDB470C</td><td>400 MHz InGaAs balanced detector, 10 mW damage</td><td>~2,500</td></tr><tr><td>Thorlabs PDB570C</td><td>Auto-balanced APD, 400 MHz, NEP 1 pW/√Hz</td><td>~4,000</td></tr><tr><td>Student build</td><td>Matched PIN pair + OPA855 TIA (R<sub>f</sub> ~2 kΩ)</td><td>~800</td></tr></tbody></table></div><h5>How to build it</h5><ol class="bsteps"><li>Matched pair of InGaAs PINs (same lot), wired in series so their currents subtract at the junction.</li><li>OPA855 TIA at R<sub>f</sub> ≈ 2 kΩ for ~400 MHz.</li><li>Match the fibre leads to within a few centimetres.</li></ol><h5>Test and accept</h5><ul><li>Common-mode rejection: modulate the LO alone and compare output with one diode blocked.</li></ul><h5>Pitfalls</h5><ul><li>Unequal responsivity limits rejection; trim with a small fibre attenuator.</li></ul></article><article class="pcard" id="part-iq"><header><span class="num">21</span><h4>I/Q demodulator</h4><button type="button" class="show3d" data-id="iq">Show on bench</button></header><p class="what">Converts the 200 MHz beat into in-phase and quadrature signals, from which each grating&rsquo;s optical phase is computed.</p><h5>How it works</h5><p>Mixing the beat with a reference at the same frequency, and with the reference shifted 90°, gives I and Q; atan2(Q, I) is the phase. The reference must come from the AOM&rsquo;s own synthesiser so it stays coherent with the pulse.</p><h5>Specs that matter</h5><div class="scroll"><table class="stack"><thead><tr><th>Spec</th><th>Target</th><th>Why</th></tr></thead><tbody><tr><td>RF input</td><td>200 MHz</td><td></td></tr><tr><td>Baseband bandwidth</td><td>≥ 100 MHz</td><td>10 ns pulses</td></tr><tr><td>Phase/amplitude balance</td><td>≤ 1°, ≤ 0.1 dB</td><td>Imbalance distorts phase</td></tr></tbody></table></div><h5>Options</h5><div class="scroll"><table class="stack"><thead><tr><th>Option</th><th>Notes</th><th>Est. CAD</th></tr></thead><tbody><tr><td>ADI ADL5387 (EVAL-ADL5387)</td><td>30 MHz&ndash;2 GHz, ~240 MHz demodulation bandwidth, ~0.4° phase accuracy; takes its LO at 2× frequency, so feed it 400 MHz</td><td>~400</td></tr><tr><td>Digital I/Q</td><td>Sample the 200 MHz beat directly at ≥ 1 GSa/s (the v1 card) and demodulate in software</td><td>0 extra with a fast digitiser</td></tr></tbody></table></div><h5>Test and accept</h5><ul><li>Inject a 200 MHz tone with known phase steps; check recovered phase.</li></ul><h5>Pitfalls</h5><ul><li>Use the same synthesiser for the AOM and the I/Q LO, or phase drifts.</li></ul></article>
+</section><div class="parthead"><span>Part 4</span><h2>Questions and sources</h2><p>Short answers to what reviewers, supervisors and students usually ask.</p></div><section id="faq"><h2>Questions you will be asked</h2><div class="faq"><div class="qa"><b>Why weak gratings instead of normal strong ones?</b><p>Strong gratings block light for everything behind them, so only a few dozen fit on a fibre, each at its own wavelength. Weak identical gratings let light through to thousands more, told apart by timing instead of colour.</p></div><div class="qa"><b>How many sensors can one fibre carry?</b><p>Roughly N ≈ 0.1 / R: about 1,000 at −40 dB and 2,500&ndash;3,000 at −45 dB, limited by shadowing and ghost reflections. Research arrays have reached 10,000 gratings over 10 km.</p></div><div class="qa"><b>What spatial resolution do we get?</b><p>One reading per grating: every 2 m in this design (3 m with the current AOM). Nothing is measured between gratings.</p></div><div class="qa"><b>What happens if the fibre breaks?</b><p>Everything up to the break still reads; gratings beyond it are lost. Looping the cable back to a second channel gives both-ended access.</p></div><div class="qa"><b>How accurate is it?</b><p>Projected ±2.2 µε or ±0.26 °C at 0.5 s for static readings (calculated, not yet measured), and ~0.4 nε per shot in vibration mode.</p></div><div class="qa"><b>How does it compare with the BOTDR?</b><p>About 40 dB more signal, no 10 GHz electronics and roughly 4× better strain resolution, but readings only at gratings and a custom fibre instead of plain SMF-28.</p></div><div class="qa"><b>How fast is it?</b><p>A static frame takes 0.12 s per sweep, 0.5 s for 4 sweeps. Vibration mode samples every grating at the pulse rate: 200 kHz on 500 m, 20 kHz on 5 km.</p></div><div class="qa"><b>How do you separate strain from temperature?</b><p>A strain-free reference grating string in a loose tube measures temperature alone; subtract it. Without one, 1 °C is indistinguishable from ~9 µε.</p></div><div class="qa"><b>Why a swept laser and not a spectrometer?</b><p>A spectrometer cannot gate 20 ns time slots, so it cannot separate identical gratings. The laser picks the wavelength before the pulse; the timing picks the grating.</p></div><div class="qa"><b>Why is the AOM so important?</b><p>Any light leaking between pulses reflects off all gratings at once and piles onto every slot. An AOM blocks 50+ dB; an electro-optic modulator manages ~20&ndash;25 dB.</p></div><div class="qa"><b>Why put the EDFA before the AOM?</b><p>An EDFA responds to average power. Continuous input keeps it steadily saturated, and the AOM then blocks its noise between pulses.</p></div><div class="qa"><b>How is wavelength kept accurate without self-heterodyne?</b><p>An HCN gas cell gives absolute marks every ~0.8 nm and an interferometer counts ~1 pm fringes between them, on every sweep.</p></div><div class="qa"><b>Why 2 m spacing?</b><p>Echoes from gratings 2 m apart arrive 19.6 ns apart; the pulse must fit inside that. A 10 ns-rise AOM needs 3 m, or a faster gate.</p></div><div class="qa"><b>Can we reuse existing telecom fibre?</b><p>No; the gratings have to be written into the fibre. That is the main deployment trade-off against the BOTDR.</p></div><div class="qa"><b>How long do the gratings last?</b><p>Type I gratings are stable at normal ambient temperatures and draw-tower fibre keeps its pristine strength; the coating and cable set the practical limits.</p></div><div class="qa"><b>What temperatures can it survive?</b><p>Acrylate coatings to ~85 °C, ormocer to ~200 °C, polyimide to ~300 °C (typical; confirm with the supplier).</p></div><div class="qa"><b>Why can’t Dr. Lu’s chip be the swept laser?</b><p>It tunes only ~0.3 nm; static sensing needs 12 nm. It is ideal for vibration mode, where a fixed, very clean line is what matters.</p></div><div class="qa"><b>What does the chip add?</b><p>A vibration mode on the same array: ~0.4 nε per shot and up to 100 kHz bandwidth on 500 m, with about 3× lower phase noise than the ORION laser.</p></div><div class="qa"><b>What can a student build, and what does it save?</b><p>The photoreceiver, interferometer, AOM driver and timing board: about CAD 4,650 on the static PoC, for ~11 student-weeks. The EDFA and the HCN cell and detector are bought.</p></div><div class="qa"><b>What is the biggest technical risk?</b><p>The pulse fitting the time slot (AOM rise time), then Rayleigh beating inside each slot and sweep non-linearity. All three show up in the first week of bench tests.</p></div><div class="qa"><b>What does a commercial system cost?</b><p>Commercial weak-FBG interrogators exist but are mostly quoted rather than listed; compare quotes against this PoC’s ~CAD 48,000 all-bought figure.</p></div><div class="qa"><b>What would the first experiment be?</b><p>Fire pulses into a short array, confirm each echo sits in its own slot, sweep once through the HCN cell, and heat one grating by a few degrees: its peak should move ~10 pm per °C and no others should.</p></div></div></section><section id="sources"><h2>Sources</h2><ul class="src">
+<li><a href="https://link.springer.com/10.1007/s13320-015-0298-0">Yang et al., Huge capacity fiber-optic sensing network based on ultra-weak draw tower gratings, Photonic Sensors (2016)</a></li>
+<li><a href="https://link.springer.com/10.1007/s13320-021-0635-4">Multi-wavelength ultra-weak FBG arrays for long-distance quasi-distributed sensing, Photonic Sensors (2021)</a></li>
+<li><a href="https://opticalengineering.spiedigitallibrary.org/conference-proceedings-of-spie/9655/965530/Theoretical-and-experimental-study-on-crosstalk-caused-by-multiple-reflections/10.1117/12.2184247.full">Yu et al., Crosstalk caused by multiple reflections in identical weak FBG arrays, Proc. SPIE 9655 (2015)</a></li>
+<li><a href="https://www.edmundoptics.ca/p/gas-cell-hsup13supcsup14supn-165cm-path-length-fcapc/55584/">HCN-13-H(16.5)-25-FCAPC gas cell, Edmund Optics #72-200</a> · <a href="https://www.nist.gov/document/sp260-137pdf">NIST SRM 2519a</a></li>
+<li><a href="https://www.thorlabs.com/item/TW1550R2A1">Thorlabs TW1550R2A1, 90:10 wideband coupler</a> · <a href="https://www.thorlabs.com/item/TW1550R5A1">Thorlabs TW1550R5A1, 50:50 wideband coupler</a> (spec sheets TTN047492-S01 and TTN047496-S01, Rev D) · <a href="https://www.thorlabs.com/item/TW1550R5A2">Thorlabs TW1550R5A2, 2×2 50:50 wideband coupler</a> (TTN035883-S01, Rev D)</li>
+<li><a href="https://claude.ai/artifact/9Azrn5vuLPZ3cE6QeJ4gSb">Sweep reference shopping list (Mach&ndash;Zehnder parts and required specs)</a></li>
+<li><a href="https://claude.ai/artifact/QmmAxbyJqKxQZ15cFezSPi">AOM pulse gate shopping list (RF driver parts and required specs)</a></li>
+<li><a href="https://lunainc.com/product/ffp-tf-ffp-tf2">Luna FFP-TF/TF2 tunable filters</a></li>
+<li><a href="https://www.ti.com/product/OPA855">TI OPA855 datasheet</a> · <a href="https://www.analog.com/en/products/adl5387.html">ADI ADL5387</a></li>
+<li><a href="https://www.thorlabs.com/catalogpages/Obsolete/2019/PDA20CM.pdf">Thorlabs/Menlo InGaAs amplified photodetector specifications</a></li>
+<li><a href="https://www.nist.gov/publications/low-noise-high-speed-diode-laser-current-controller">Libbrecht and Hall, A low-noise high-speed diode laser current controller (1993)</a></li>
+<li>LinLab BOTDR v1 system design (Nov 14, 2026) and <a href="https://claude.ai/artifact/BjFKzHoA8Mn5ZJLoCj9rRM">BOTDR proof-of-concept build plan</a></li>
+</ul><p class="small">Projections and prices are estimates carried over from the design documents and vendor pages; none are measured on hardware.</p></section><div id="p5"></div><div class="parthead"><span>Part 5</span><h2>Bill of materials, generated from your choices</h2><p>Every line follows the switches and Build checkboxes at the top: a bought part is one line, a student build is split into its components.</p></div><section id="bom" class="wide">
+<h2>BOM: what to order, from whom, and what it costs</h2>
+<p class="what">Configuration: <span id="bomcfg"></span></p>
+<div class="bomctl"><label><input type="checkbox" class="chk" id="bkit" checked> Add the bench, laser-safety and patch kit</label><label>Contingency <select id="bcont"><option value="0">None</option><option value="0.1" selected>10%</option><option value="0.15">15%</option><option value="0.2">20%</option></select></label><button type="button" id="bcopy">Copy for a spreadsheet</button><button type="button" id="bcsv">Copy as CSV</button></div>
+<div class="bomsum" id="bomsum"></div>
+<div class="scroll"><table class="bomt"><thead><tr><th class="n">#</th><th>Item and spec</th><th class="hide-s">Supplier or class</th><th class="n">Qty</th><th class="n">Unit</th><th class="n">Extended</th><th class="hide-s">Notes</th></tr></thead><tbody id="bomrows"></tbody></table></div>
+<p class="small">CAD, order-of-magnitude estimates from the parts deep dive; supplier names are a starting class, not a quote. The parts subtotal equals the budget readout at the top. Student-build lines assume lab access to a fusion splicer, an OSA and a scope. Copy for a spreadsheet pastes into Excel or Google Sheets with one column per field.</p>
+</section></main>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const money = v => v.toLocaleString('en-CA', {style: 'currency', currency: 'CAD', maximumFractionDigits: 0});
+const LASERS = {
+  swept: {what: 'Generates the probe light. It steps its wavelength 5 pm before each pulse, covering 12 nm in 0.12 s, so successive pulses trace out each grating’s reflection spectrum point by point.', n: 'Swept laser', role: 'Steps the probe wavelength once per pulse.', spec: '≥ 12 nm, mode-hop-free, trigger out, ≤ 1 MHz linewidth', buy: 15000, diy: null, why: 'Mode-hop-free 12 nm sweeps need a precision external cavity; not a student build.'}
+};
+const PARTS = [
+  {id: 'laser'},
+  {id: 'tap', links: [['Thorlabs TW1550R2A1, 90:10 wideband coupler', 'https://www.thorlabs.com/item/TW1550R2A1'], ['Thorlabs TW1550R5A1, 50:50 wideband coupler', 'https://www.thorlabs.com/item/TW1550R5A1']], what: 'Splits off 10% of the laser light before it is pulsed, so the reference arm can watch the laser’s wavelength all the time. A 50/50 then shares that light between the two reference detectors.', n: 'Couplers', role: '90/10 tap to the reference arm, 50/50 split to two reference detectors.', spec: 'Thorlabs TW1550R2A1 (90:10) + TW1550R5A1 (50:50), 1550 ± 100 nm, FC/APC narrow key', buy: 500, diy: null, why: 'Commodity parts; nothing to gain.'},
+  {id: 'hcn', links: [['Edmund Optics #72-200, HCN gas cell, 16.5 cm, FC/APC', 'https://www.edmundoptics.ca/p/gas-cell-hsup13supcsup14supn-165cm-path-length-fcapc/55584/']], what: 'A hard-sealed, metal-housed cell of hydrogen cyanide gas (Edmund #72-200, 16.5 cm path) that absorbs light at fixed, known wavelengths. The dips in its transmission are ruler marks that pin the sweep to absolute wavelength.', n: 'HCN gas cell + detector', role: 'Absolute wavelength marks from absorption lines.', spec: 'H13C14N cell, 16.5 cm, 25 Torr, FC/APC (Edmund #72-200); slow InGaAs detector', buy: 1985, diy: null, why: 'Decided: buy. The cell (Edmund #72-200, C$1,435) and an amplified InGaAs detector (Thorlabs PDA class) are both bought.'},
+  {id: 'mzi', links: [['Sweep reference shopping list: parts, required specs, prices', 'https://claude.ai/artifact/9Azrn5vuLPZ3cE6QeJ4gSb'], ['Thorlabs TW1550R5A2, 2×2 50:50 coupler (×2)', 'https://www.thorlabs.com/item/TW1550R5A2']], what: 'An interferometer whose output brightens and dims every few picometres as the laser sweeps. Counting those fringes fills in wavelength between the gas-cell marks and corrects an uneven sweep.', n: 'Sweep reference', role: 'Fringes every few pm linearise the sweep between gas lines.', spec: '~1 pm fringe spacing (1.6 m delay), sampled ≥ 1 MSa/s', buy: 2000, diy: {cost: 350, wk: 2, plan: 'Loose-parts Mach–Zehnder: two 2×2 50/50 couplers, a 1.6 m delay cord for ~1 pm fringes, polarisation paddles and a photodiode amp.', risk: 'Delay drifts with temperature; box and insulate it. The HCN cell still sets absolute λ.'}},
+  {id: 'aom', links: [['AOM pulse gate shopping list: parts, required specs, prices', 'https://claude.ai/artifact/QmmAxbyJqKxQZ15cFezSPi']], what: 'A crystal driven by 200 MHz sound waves; it deflects light into the output fibre only while the RF is on. Switching the RF for 10 ns cuts the pulse from the amplified light, and with RF off almost nothing leaks through.', n: 'AOM + RF driver', role: 'Gates 10 ns pulses at 20 kHz; blocks light between them.', spec: '200 MHz, ~50 dB extinction, rise time ≤ 5 ns for 2 m spacing', buy: 6000, diy: {cost: 4400, wk: 4, plan: 'Buy the AOM; build the driver: two ADF4351 synthesiser boards, a splitter, two ZASWA-2-50DRA+ switches and a ZHL-03-5WF+ amplifier padded below the AOM rating (about C$2,100 in parts per the AOM shopping list).', risk: 'RF switch isolation must exceed ~60 dB or optical extinction drops.'}},
+  {id: 'edfa', what: 'Erbium-doped fibre pumped at 980 nm. It amplifies the laser while it is still continuous, ahead of the AOM, to about +17 dBm; the AOM then cuts the pulse and blocks the amplifier noise in between.', n: 'EDFA', role: 'Boosts the light before the AOM cuts pulses.', spec: '≥ +17 dBm CW out, run ahead of the AOM', buy: 8000, diy: null, why: 'Decided: buy a commercial C-band EDFA (Thorlabs EDFA100P or Amonics class, by quote). A student build would need a fusion splicer, an OSA and Class 3B safety work.'},
+  {id: 'filter', what: 'Sits between the EDFA and the AOM. It passes the sweep band and blocks the amplifier’s broadband noise outside it, which would otherwise reflect off every grating as background.', n: 'Band-pass filter', role: 'Removes out-of-band amplifier ASE.', spec: '~15 nm pass band', buy: 1000, diy: null, why: 'Thin-film filter; buy.'},
+  {id: 'circ', what: 'A one-way optical roundabout: light entering port 1 leaves port 2 into the sensing fibre, and echoes returning into port 2 leave by port 3 to the detector.', n: 'Circulator', role: 'Sends pulses out, routes echoes to the detector.', spec: '3-port, FC/APC', buy: 1200, diy: null, why: 'Buy.'},
+  {id: 'array', what: 'The sensors: 250 gratings written every 2 m, each reflecting 0.01% of the light near 1550 nm. Stretching or heating a grating shifts its reflected wavelength by 1.2 pm per µε or about 10 pm per °C.', n: 'Weak-FBG array', role: 'The sensors.', spec: '500 m, 250 gratings at 2 m, R = −40 dB', buy: 5000, diy: null, why: 'Draw-tower gratings; order from a fibre maker.'},
+  {id: 'pr', what: 'Turns the faint echoes (about 1 µW) into a voltage, fast enough to separate gratings whose echoes arrive 19.6 ns apart.', n: 'Photoreceiver', role: 'Turns grating echoes into voltage.', spec: 'InGaAs, 200 MHz, DC-coupled', buy: 1500, diy: {cost: 450, wk: 3, plan: 'Pigtailed InGaAs PIN plus a 200 MHz transimpedance stage on a 4-layer board.', risk: 'Layout and oscillation at 200 MHz; budget one board respin.'}},
+  {id: 'dig', what: 'Samples the photoreceiver at 500 MSa/s, one 5 µs trace per pulse, and records the two reference detectors alongside so each pulse’s wavelength is known.', n: 'Digitiser', role: 'Records one 5 µs trace per pulse, plus reference channels.', spec: '≥ 500 MSa/s, 3 channels', buy: 0, diy: null, why: 'Borrowed for the PoC.'},
+  {id: 'trig', what: 'The metronome. One clock edge steps the laser, fires the AOM and starts the digitiser, so every trace lines up with a known wavelength step.', n: 'Trigger / timing', role: 'Ties each sweep step to one AOM pulse and one ADC record.', spec: 'Jitter < 1 ns', buy: 500, diy: {cost: 150, wk: 2, plan: 'FPGA dev board generating sweep step, AOM gate and ADC trigger.', risk: 'Low.'}},
+  {id: 'pc', what: 'Picks each grating’s slot out of every trace, stacks them into one reflection spectrum per grating, finds each peak’s shift since baseline and converts it to strain or temperature.', n: 'Host PC', role: 'Gating, accumulation, peak fit, strain.', spec: 'CPU only', buy: 2000, diy: null, why: 'Reused.'}
+];
+
+const CHIP = [
+  {id: 'chip', what: 'An erbium-doped lithium niobate microdisk about 30 µm across that lases at one fixed wavelength near 1546 nm with a 322 Hz linewidth. Here it is the light source for vibration mode, where a clean, steady line keeps phase noise low.', n: "Dr. Lu’s microlaser", role: 'Fixed-wavelength, ultra-narrow source for phase (vibration) readout.', spec: '322 Hz linewidth, −27 dBm, 1546 nm, ±0.15 nm electro-optic tuning', buy: 0, diy: null, why: 'Supplied by Tao Lu’s group; tapered-fibre coupling on their piezo stage until a pigtailed package exists.'},
+  {id: 'pump', what: 'A 976 nm diode that powers the microdisk through a WDM coupler, followed by an isolator. Pump current noise shifts the chip’s frequency (about 1.5 MHz per µW), so the driver must be very quiet.', n: 'Pump laser, WDM + isolator', role: 'Optical pump for the chip.', spec: '976 nm, ≥ 30 mW, low-noise driver + TEC, 980/1550 WDM', buy: 3600, diy: {cost: 1700, wk: 3, plan: 'Buy the pigtailed diode, WDM and isolator; build a very quiet current driver and TEC loop.', risk: 'Driver noise becomes laser frequency noise; aim for ppm-level current stability.'}},
+  {id: 'hv', what: 'A quiet high-voltage supply on the chip’s on-chip electrodes. It tunes the laser by about 63 MHz per volt, to park it on the gratings’ centre or lock it to a reference.', n: 'Electrode bias supply', role: 'Fine tuning and locking of the chip.', spec: '±300 V, < 0.5 mV noise', buy: 2000, diy: {cost: 400, wk: 3, plan: 'HV DC-DC module, heavy filtering and a DAC set-point in a shielded box.', risk: 'High voltage: interlock and supervisor sign-off. 0.5 mV of noise is ~30 kHz of laser jitter.'}},
+  {id: 'preamp', what: 'Lifts the chip’s 2 µW output to about 10 mW (+10 dBm) so it can feed both the pulse path and the local oscillator.', n: 'Seed pre-amplifier', role: 'Low-noise gain for the chip.', spec: '≥ 35 dB gain, noise figure ≤ 5 dB', buy: 8000, diy: {cost: 2500, wk: 4, plan: 'Two-stage erbium amplifier with a 980 nm pump; splice and characterise.', risk: 'Noise figure matters at −27 dBm input; needs an OSA.'}},
+  {id: 'loarm', what: 'Splits 10% of the amplified chip light off as the local oscillator, strips the amplifier noise with a narrow filter, and sets its power and polarisation for mixing.', n: '90/10 split + LO arm', role: 'Reference light for coherent phase readout.', spec: '90/10 coupler, few-GHz filter at 1546 nm, VOA, paddle controller', buy: 3100, diy: null, why: 'Passive parts; buy.'},
+  {id: 'osw', what: 'An optical switch picks which laser, swept or chip, feeds the pulse path; a 50/50 coupler at the circulator sends returning echoes to both receivers.', n: 'Source switch + return splitter', role: 'Lets two lasers share one array.', spec: '1×2 MEMS switch, 50/50 coupler', buy: 900, diy: null, why: 'Buy.'},
+  {id: 'bal', what: 'Mixes each grating echo with the local oscillator. The 200 MHz beat carries the optical phase between gratings, and that phase moves with vibration.', n: 'Balanced receiver, 400 MHz', role: 'Coherent detection for vibration mode.', spec: 'Balanced InGaAs ≥ 400 MHz, 2×2 coupler in front', buy: 2800, diy: {cost: 800, wk: 3, plan: 'Matched photodiode pair and transimpedance stage on a 4-layer board.', risk: 'Diode and fibre-length matching set the common-mode rejection.'}},
+  {id: 'iq', what: 'Mixes the 200 MHz beat with a copy of the AOM drive to give in-phase and quadrature signals, from which each grating’s phase is computed.', n: 'I/Q demodulator', role: 'Brings the beat to baseband for the digitiser.', spec: '200 MHz I/Q mixer, low-pass filters', buy: 400, diy: null, why: 'Off-the-shelf RF modules.'}
+];
+const CHIP_OVR = {
+  laser_swept: {spec: 'Sweep 1549–1561 nm (clear of the 1546 nm chip gratings), mode-hop-free, trigger out'},
+  filter: {spec: '~20 nm pass band, 1544–1562 nm, passes the chip line and the sweep'},
+  array: {spec: '250 sites at 2 m; each a narrow 0.3 nm grating at 1555 nm (static) + a broad 1 nm grating at 1546 nm (vibration), R = −40 dB', buy: 7000, what: 'The sensors: each site carries two gratings a few millimetres apart. The narrow one near 1555 nm is read by the swept laser for static strain and temperature; the broad one at 1546 nm sits under the chip’s line for vibration.'},
+  dig: {spec: '≥ 500 MSa/s, 4 channels preferred (I and Q in vibration mode)'}
+};
+const S = {chip: 'on', route: 'swept', edfa: 'buy', build: new Set(['mzi', 'aom', 'pr', 'trig', 'laser', 'pump', 'hv', 'preamp', 'bal']), sel: 'chip', play: !matchMedia('(prefers-reduced-motion: reduce)').matches};
+const chipOn = () => S.chip === 'on';
+const part = id => { let p = id === 'laser' ? Object.assign({id: 'laser'}, LASERS[S.route]) : (PARTS.find(q => q.id === id) || CHIP.find(q => q.id === id)); const o = chipOn() && CHIP_OVR[id === 'laser' ? 'laser_' + S.route : id]; return o ? Object.assign({}, p, o) : p; };
+const isBuilt = id => !!part(id).diy && S.build.has(id);
+const costOf = id => { const p = part(id); if (id === 'edfa' && S.edfa === 'omit') return 0; return isBuilt(id) ? p.diy.cost : p.buy; };
+
+const scrows = document.getElementById('scrows');
+if (scrows) { const SC = [['RF / microwave electronics', 5, 1], ['Optical alignment and handling', 4, 2], ['Laser requirements', 4, 4], ['Signal recovery: SNR, averaging, search', 5, 2], ['Wavelength / frequency calibration', 1, 3], ['Processing', 4, 2], ['Sensing fibre sourcing', 1, 3], ['Breadth of team skills', 5, 3]]; const X = v => `${(v - 1) / 4 * 96 + 2}%`; scrows.innerHTML = SC.map(([t, b, f]) => `<div class="sc-row"><span>${t}</span><div class="sc-tr"><div class="ln" style="left:${X(Math.min(b, f))};width:calc(${X(Math.max(b, f))} - ${X(Math.min(b, f))})"></div><i class="d b" style="left:${X(b)}" title="BOTDR ${b}"></i><i class="d f" style="left:${X(f)}" title="Weak-FBG ${f}"></i></div></div>`).join(''); }
+const specs = document.getElementById('specs');
+if (specs) { const g = (x0, sh) => Array.from({length: 49}, (_, i) => { const x = x0 + 8 + i * 4, y = 290 - 60 * Math.exp(-(((x - (x0 + 104 + sh)) / 18) ** 2)); return `${i ? 'L' : 'M'}${x} ${y.toFixed(1)}`; }).join(''); specs.innerHTML = [[24, 0, 'G1: unchanged'], [276, 30, 'G2: peak moved, strain or heat'], [528, 0, 'G3: unchanged']].map(([x, sh, t]) => `<line x1="${x}" x2="${x + 208}" y1="290" y2="290" class="ax"/><path d="${g(x, 0)}" class="base"/><path d="${g(x, sh)}" class="now"/><text x="${x + 104}" y="306" class="s" text-anchor="middle">${t}</text>`).join(''); }
+/* ---------- 3D ---------- */
+const fig = document.getElementById('fig'), pinsEl = document.getElementById('pins');
+const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+fig.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+camera.position.set(4, 15, 19);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0.3);
+controls.enableDamping = true;
+controls.maxPolarAngle = 1.45;
+controls.minDistance = 6;
+controls.maxDistance = 40;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6f75, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+sun.position.set(-8, 16, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -12, right: 12, top: 10, bottom: -10});
+scene.add(sun);
+
+const M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({color: c, roughness: 0.55, metalness: 0.15}, o || {}));
+const holes = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#8e9196'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#6c6f74'; for (let x = 16; x < 256; x += 32) for (let y = 16; y < 256; y += 32) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 4.5); return t; })();
+const bench = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 9.4), M(0xffffff, {map: holes, metalness: 0.4, roughness: 0.6}));
+bench.position.y = -0.2; bench.receiveShadow = true; scene.add(bench);
+
+const groups = {};
+const add = (id, mesh, x, y, z) => { mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; mesh.traverse(o => { o.userData.id = id; if (o.isMesh) { o.castShadow = true; } }); (groups[id] = groups[id] || new THREE.Group()).add(mesh); groups[id].userData.id = id; scene.add(groups[id]); return mesh; };
+const box = (w, h, d, c, o) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c, o));
+const cyl = (r, l, c, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 28), M(c, o)); m.rotation.z = Math.PI / 2; return m; };
+const led = (x, y, z, id, c) => { const m = add(id, new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), M(c, {emissive: c, emissiveIntensity: 1})), x, y, z); m.userData.skip = true; return m; };
+
+add('laser', box(3, 1.2, 2, 0x2b2e33, {metalness: 0.5}), -6, 0.6, -2.8);
+add('laser', box(0.05, 0.9, 1.6, 0x15171a), -4.48, 0.6, -2.8);
+led(-4.44, 0.95, -3.3, 'laser', 0x35ff7a);
+/* Thorlabs TW1550R2A1 / TW1550R5A1: Ø3.2 x 75 mm steel tubes (radius drawn slightly larger to stay visible), on holder blocks */
+add('tap', cyl(0.05, 0.8, 0xd9dbde, {metalness: 0.85, roughness: 0.25}), -3.6, 0.3, -2.8);
+add('tap', box(0.9, 0.25, 0.3, 0x2a2d32, {metalness: 0.5}), -3.6, 0.125, -2.8);
+add('tap', cyl(0.05, 0.8, 0xd9dbde, {metalness: 0.85, roughness: 0.25}), -3.6, 0.25, -1.9).rotation.set(0, Math.PI / 2, Math.PI / 2);
+add('tap', box(0.3, 0.2, 0.9, 0x2a2d32, {metalness: 0.5}), -3.6, 0.1, -1.9);
+[[-4.0, -2.8, 0.3], [-3.2, -2.8, 0.3]].forEach(([x, z, y]) => add('tap', cyl(0.065, 0.06, 0xf4f4f4), x, y, z));
+add('aom', box(1.6, 0.7, 0.9, 0xb8bcc2, {metalness: 0.8, roughness: 0.35}), 2.4, 0.35, -2.8);
+for (let i = 0; i < 7; i++) add('aom', box(0.06, 0.35, 0.9, 0x9ea2a8, {metalness: 0.8}), 1.8 + i * 0.2, 0.88, -2.8);
+add('aom', box(1.4, 0.45, 0.9, 0x1f6f4a), 2.4, 0.23, -1.5);
+led(3.08, 0.4, -1.5, 'aom', 0xff4f00);
+add('edfa', box(2.6, 1, 2, 0x3a3e45, {metalness: 0.5}), -1.2, 0.5, -2.8);
+add('edfa', box(0.05, 0.7, 1.5, 0x15171a), 0.12, 0.5, -2.8);
+led(0.16, 0.8, -3.3, 'edfa', 0xffc400);
+add('filter', cyl(0.22, 0.9, 0x2a5fd1, {metalness: 0.4}), 0.95, 0.3, -2.8);
+add('circ', cyl(0.32, 1.2, 0xd9dbde, {metalness: 0.8, roughness: 0.3}), 5.6, 0.35, -0.4).rotation.set(Math.PI / 2, 0, 0);
+const spool = new THREE.Group();
+spool.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 1.0, 48), M(0xf2c200, {roughness: 0.7}))));
+[-0.55, 0.55].forEach(y => { const f = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.1, 48), M(0x2a2c30)); f.position.y = y; spool.add(f); });
+const fbgs = [];
+for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2 * 3, y = -0.4 + (i / 48) * 0.8; const d = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0xff4f00, {emissive: 0xff4f00, emissiveIntensity: 0.2})); d.position.set(Math.cos(a) * 1.47, y, Math.sin(a) * 1.47); d.userData.skip = true; spool.add(d); fbgs.push(d); }
+add('array', spool, 5.9, 0.62, 2.7);
+/* Edmund #72-200 HCN cell: ~19 cm metal tube (1 unit ~ 94 mm), FC/APC pigtails both ends */
+add('hcn', cyl(0.14, 1.9, 0xc9ccd0, {metalness: 0.85, roughness: 0.28}), -3.8, 0.42, -0.6);
+[-4.75, -2.85].forEach(x => add('hcn', cyl(0.165, 0.12, 0xa9adb3, {metalness: 0.9, roughness: 0.3}), x, 0.42, -0.6));
+[-4.92, -2.68].forEach(x => add('hcn', cyl(0.055, 0.22, 0x1a1a1a, {roughness: 0.8}), x, 0.42, -0.6));
+[-5.12, -2.48].forEach(x => add('hcn', cyl(0.075, 0.18, 0x1f9d55, {roughness: 0.5}), x, 0.42, -0.6));
+[-4.3, -3.3].forEach(x => add('hcn', box(0.28, 0.28, 0.42, 0x2a2d32, {metalness: 0.5}), x, 0.14, -0.6));
+add('hcn', box(0.5, 0.35, 0.5, 0x1f6f4a), -2.1, 0.18, -0.6);
+/* Mach-Zehnder sweep reference, laid out as the shopping-list diagram:
+   coupler 1 -> short arm with 3 paddles / long arm with 1.6 m delay on a former -> coupler 2 -> photodiode */
+[-1.2, 0.75].forEach(x => { add('mzi', cyl(0.05, 0.74, 0xd9dbde, {metalness: 0.85, roughness: 0.25}), x, 0.25, -0.6); add('mzi', box(0.84, 0.2, 0.3, 0x2a2d32, {metalness: 0.5}), x, 0.1, -0.6); });
+add('mzi', cyl(0.025, 0.95, 0x8a8f96, {metalness: 0.8}), -0.25, 0.32, -1.05);
+[-0.75, 0.25].forEach(x => add('mzi', box(0.08, 0.32, 0.08, 0x2a2d32), x, 0.16, -1.05));
+[-0.5, -0.25, 0].forEach((x, i) => { const t = [-0.35, 0.2, 0.5][i]; const d = add('mzi', new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 28), M(0x3b3f46, {metalness: 0.3})), x, 0.32, -1.05); d.rotation.set(Math.PI / 2 + t, 0, 0); const r = add('mzi', new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 28), M(0xf2c200)), x, 0.32, -1.05); r.rotation.set(t, 0, 0); });
+add('mzi', new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 32), M(0x2a2d32, {metalness: 0.3})), -0.2, 0.1, -0.05);
+[0.08, 0.16].forEach(y => add('mzi', new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.04, 10, 40), M(0xf2c200)), -0.2, y, -0.05).rotation.x = Math.PI / 2);
+add('mzi', box(0.4, 0.3, 0.4, 0x1f6f4a), 1.45, 0.15, -0.6);
+add('mzi', cyl(0.05, 0.16, 0xd4af37, {metalness: 0.9}), 1.45, 0.15, -0.35).rotation.set(0, Math.PI / 2, Math.PI / 2);
+[[-1.68, 0.25, -0.61], [0.32, 0.3, -0.92], [-0.62, 0.15, -0.25], [0.24, 0.17, -0.28], [1.18, 0.25, -0.6]].forEach(([x, y, z]) => add('mzi', cyl(0.06, 0.14, 0x1f9d55), x, y, z));
+[[-1.65, 0.25, -0.44], [1.12, 0.25, -0.78]].forEach(([x, y, z]) => add('mzi', box(0.1, 0.1, 0.1, 0x111111), x, y, z));
+add('pr', box(0.9, 0.5, 0.7, 0x1f6f4a), 1.9, 0.25, 3);
+add('pr', cyl(0.06, 0.25, 0xd4af37, {metalness: 0.9}), 1.35, 0.25, 3);
+add('dig', box(2.4, 0.8, 1.6, 0x23262b, {metalness: 0.4}), -1.6, 0.4, 3);
+for (let i = 0; i < 3; i++) add('dig', cyl(0.07, 0.15, 0xd4af37, {metalness: 0.9}), -0.33, 0.4, 2.6 + i * 0.4);
+add('trig', box(1.6, 0.08, 1.1, 0x1b7a3a), -6, 0.04, 0.6);
+add('trig', box(0.5, 0.06, 0.5, 0x111111), -6, 0.11, 0.6);
+add('pc', box(1.4, 2.2, 2.2, 0x2a2d32, {metalness: 0.3}), -6.6, 1.1, 3.2);
+{ const l = add('pc', box(1.0, 0.04, 0.04, 0x46ff9a, {emissive: 0x46ff9a}), -5.88, 1.9, 3.2); l.rotation.y = Math.PI / 2; l.userData.skip = true; }
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const tube = (pts, c, r) => { const cv = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2); const m = new THREE.Mesh(new THREE.TubeGeometry(cv, 80, r, 8, false), M(c, {roughness: 0.6})); m.castShadow = true; scene.add(m); return cv; };
+const F = 0xf2c200, K = 0x222222;
+const out = [
+  [V(-4.45, 0.3, -2.8), V(-4.1, 0.3, -2.8)], [V(-3.1, 0.3, -2.8), V(-2.55, 0.3, -2.8)], [V(0.15, 0.3, -2.8), V(0.45, 0.3, -2.8)],
+  [V(1.45, 0.3, -2.8), V(1.55, 0.3, -2.8)], [V(3.25, 0.3, -2.8), V(5.5, 0.3, -2.3), V(5.6, 0.35, -1.05)], [V(5.6, 0.35, 0.25), V(5.65, 0.3, 0.8), V(5.9, 0.3, 1.0)]
+].map(p => tube(p, F, 0.05));
+const ret = tube([V(5.25, 0.32, -0.4), V(4.3, 0.2, 0.9), V(2.8, 0.2, 2.5), V(2.36, 0.25, 3)], F, 0.05);
+tube([V(-3.6, 0.25, -1.5), V(-5.2, 0.3, -1.2), V(-5.1, 0.4, -0.6)], F, 0.05);
+tube([V(-3.6, 0.25, -1.5), V(-2.3, 0.2, -1.3), V(-1.75, 0.25, -0.75), V(-1.57, 0.25, -0.62)], F, 0.04);
+tube([V(-0.83, 0.25, -0.63), V(-0.7, 0.32, -1.05), V(0.3, 0.32, -1.05), V(0.38, 0.25, -0.63)], F, 0.035);
+tube([V(-0.83, 0.25, -0.57), V(-0.6, 0.16, -0.3), V(-0.52, 0.12, -0.05)], F, 0.035);
+tube([V(0.12, 0.12, -0.05), V(0.22, 0.17, -0.3), V(0.38, 0.25, -0.57)], F, 0.035);
+tube([V(1.12, 0.25, -0.6), V(1.26, 0.18, -0.6)], F, 0.035);
+[[V(1.45, 0.2, 3), V(-0.25, 0.2, 3)], [V(-2.1, 0.18, -0.35), V(-2.2, 0.2, 1.4), V(-1.8, 0.2, 2.2)], [V(1.45, 0.15, -0.3), V(0.6, 0.2, 1.3), V(-1.0, 0.2, 2.2)],
+ [V(-6, 0.1, 0.05), V(-6, 0.2, -1.0), V(-6, 0.3, -1.8)], [V(-5.2, 0.1, 0.6), V(-1, 0.1, 0.2), V(1.6, 0.12, -0.9), V(2.4, 0.15, -1.05)], [V(-5.2, 0.1, 0.9), V(-3.3, 0.15, 2.0), V(-2.8, 0.25, 2.7)],
+ [V(-2.8, 0.4, 3.3), V(-4.2, 0.35, 3.4), V(-5.9, 0.5, 3.4)]].forEach(p => tube(p, K, 0.04));
+
+
+/* ---------- Dr. Lu's chip station (vibration mode) ---------- */
+const chipBits = new THREE.Group(); scene.add(chipBits);
+const holes2 = holes.clone(); holes2.needsUpdate = true; holes2.repeat.set(8, 2.1);
+const ext = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 4.4), M(0xffffff, {map: holes2, metalness: 0.4, roughness: 0.6}));
+ext.position.set(0, -0.2, -6.9); ext.receiveShadow = true; chipBits.add(ext);
+const ctube = (pts, c, r) => { const cv = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2); const m = new THREE.Mesh(new THREE.TubeGeometry(cv, 80, r, 8, false), M(c, {roughness: 0.6})); m.castShadow = true; chipBits.add(m); return cv; };
+add('pump', box(1.6, 0.8, 1.2, 0x2b2e33, {metalness: 0.5}), -6.2, 0.4, -6.6);
+led(-5.38, 0.6, -6.95, 'pump', 0xff2a2a);
+add('pump', cyl(0.14, 0.7, 0xd9dbde, {metalness: 0.8, roughness: 0.3}), -4.8, 0.25, -6.6);
+add('chip', box(1.6, 0.5, 1.6, 0x8a9097, {metalness: 0.6}), -3, 0.25, -6.6);
+add('chip', box(1.0, 0.2, 1.0, 0xb8bcc2, {metalness: 0.7}), -3, 0.6, -6.6);
+add('chip', box(0.5, 0.05, 0.5, 0x3a2a5a, {metalness: 0.3, roughness: 0.2}), -3, 0.73, -6.6);
+{ const r = add('chip', new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 8, 24), M(0xff4f00, {emissive: 0xff4f00, emissiveIntensity: 1})), -3, 0.77, -6.6); r.rotation.x = Math.PI / 2; r.userData.skip = true; }
+[-6.2, -6.6, -7.0].forEach(z => add('chip', cyl(0.07, 0.3, 0x222222), -2.08, 0.35, z));
+add('hv', box(1.4, 0.8, 1.0, 0x3a3e45, {metalness: 0.4}), -3, 0.4, -8.2);
+add('hv', box(1.42, 0.12, 1.02, 0xffd400), -3, 0.86, -8.2);
+led(-2.28, 0.6, -8.0, 'hv', 0xffc400);
+add('preamp', box(2.4, 0.9, 1.6, 0x3a3e45, {metalness: 0.5}), 0, 0.45, -6.6);
+add('preamp', box(0.05, 0.6, 1.2, 0x15171a), 1.21, 0.45, -6.6);
+led(1.25, 0.7, -6.95, 'preamp', 0xffc400);
+add('loarm', cyl(0.16, 0.9, 0xd9dbde, {metalness: 0.8, roughness: 0.3}), 2.4, 0.3, -6.6);
+add('loarm', cyl(0.2, 0.8, 0x7a4bd1, {metalness: 0.4}), 3.7, 0.3, -6.0);
+add('loarm', box(0.5, 0.4, 0.5, 0x9aa4ad, {metalness: 0.5}), 4.7, 0.2, -5.4);
+add('osw', box(0.3, 0.4, 0.6, 0x5a6270, {metalness: 0.5}), -4.27, 0.2, -2.8);
+add('osw', cyl(0.12, 0.6, 0xd9dbde, {metalness: 0.8}), 4.6, 0.25, 0.8);
+add('bal', box(0.9, 0.5, 0.7, 0x1f6f4a), 2.4, 0.25, -0.5);
+add('bal', cyl(0.14, 0.7, 0xd9dbde, {metalness: 0.8}), 3.5, 0.25, -0.5);
+add('iq', box(1.1, 0.08, 0.8, 0x1b7a3a), 1.0, 0.04, 1.0);
+add('iq', box(0.35, 0.18, 0.35, 0xc9cdd1, {metalness: 0.7}), 1.0, 0.17, 1.0);
+ctube([V(-5.4, 0.3, -6.6), V(-5.15, 0.25, -6.6)], F, 0.05);
+ctube([V(-4.45, 0.25, -6.6), V(-3.9, 0.5, -6.6), V(-3.2, 0.76, -6.6)], F, 0.035);
+ctube([V(-2.8, 0.76, -6.6), V(-2.0, 0.5, -6.6), V(-1.2, 0.35, -6.6)], F, 0.05);
+ctube([V(1.2, 0.35, -6.6), V(1.95, 0.3, -6.6)], F, 0.05);
+ctube([V(2.85, 0.3, -6.5), V(3.3, 0.3, -6.0)], F, 0.05);
+ctube([V(4.1, 0.3, -6.0), V(4.45, 0.25, -5.4)], F, 0.05);
+ctube([V(4.95, 0.25, -5.4), V(5.15, 0.45, -4.4), V(5.15, 0.45, -1.4), V(3.85, 0.25, -0.5)], F, 0.05);
+ctube([V(2.85, 0.3, -6.7), V(3.0, 0.5, -5.2), V(0, 0.5, -4.4), V(-3.6, 0.45, -4.3), V(-4.27, 0.3, -3.1)], F, 0.05);
+ctube([V(4.3, 0.25, 0.8), V(3.9, 0.25, 0.1), V(3.85, 0.25, -0.5)], F, 0.05);
+[[V(-3, 0.5, -7.7), V(-3, 0.55, -7.2), V(-3, 0.62, -7.0)], [V(1.95, 0.2, -0.5), V(1.4, 0.15, 0.2), V(1.1, 0.1, 0.6)], [V(0.6, 0.08, 1.1), V(-0.2, 0.2, 1.8), V(-0.4, 0.3, 2.4)],
+ [V(1.7, 0.25, -1.4), V(1.2, 0.2, -0.9), V(1.0, 0.12, 0.6)], [V(-6, 0.1, 0.1), V(-5, 0.2, -1.6), V(-4.27, 0.4, -2.5)]].forEach(q => ctube(q, K, 0.04));
+const CR = pts => new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2);
+const chipPath = [CR([V(-3, 0.77, -6.6), V(-1.2, 0.35, -6.6), V(1.2, 0.35, -6.6), V(2.85, 0.3, -6.7), V(3.0, 0.5, -5.2), V(0, 0.5, -4.4), V(-3.6, 0.45, -4.3), V(-4.27, 0.3, -3.1)]), CR([V(-4.27, 0.3, -2.8), V(-3.2, 0.3, -2.8), V(-2.55, 0.3, -2.8)]), out[2], out[3], out[4], out[5]];
+const ret2 = CR([V(5.25, 0.32, -0.4), V(4.6, 0.25, 0.8), V(3.9, 0.25, 0.1), V(3.85, 0.25, -0.5), V(2.85, 0.25, -0.5)]);
+const glow = c => new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({color: c}));
+const pulse = glow(0xff4f00), echo = glow(0xff8a4d); scene.add(pulse, echo);
+let path = out, rpath = ret, echoPath = ret, useChip = false, segLen = out.map(c => c.getLength()), totLen = segLen.reduce((a, b) => a + b, 0);
+let tPulse = 0, tEcho = -1;
+
+/* ---------- pins, picking, highlight ---------- */
+const ALL = PARTS.map(p => p.id).concat(CHIP.map(p => p.id));
+const order = ALL;
+const ids = () => chipOn() ? ALL : PARTS.map(p => p.id);
+const pinFor = {}; const anchors = {};
+order.forEach((id, i) => { const b = new THREE.Box3().setFromObject(groups[id]); anchors[id] = V((b.min.x + b.max.x) / 2, b.max.y + 0.25, (b.min.z + b.max.z) / 2); const el = document.createElement('div'); el.className = 'pin'; el.innerHTML = `${i + 1}<span></span>`; el.addEventListener('click', e => { e.stopPropagation(); select(id); }); pinsEl.appendChild(el); pinFor[id] = el; });
+let helper = null;
+const ray = new THREE.Raycaster(), mp = new THREE.Vector2(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = renderer.domElement.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(mp, camera); const hit = ray.intersectObjects(Object.values(groups).filter(g => g.visible), true).find(h => h.object.userData.id && groups[h.object.userData.id].visible); if (hit) select(hit.object.userData.id); });
+const tint = () => order.forEach(id => { const isChip = CHIP.some(c => c.id === id); groups[id].visible = !isChip || chipOn(); chipBits.visible = chipOn(); pinFor[id].style.display = groups[id].visible ? '' : 'none'; const built = isBuilt(id), ghost = id === 'edfa' && S.edfa === 'omit'; groups[id].traverse(o => { if (!o.isMesh || o.userData.skip) return; if (!o.userData.base) o.userData.base = {e: o.material.emissive.getHex(), op: o.material.opacity, tr: o.material.transparent}; o.material.emissive.setHex(built ? 0xff4f00 : o.userData.base.e); o.material.emissiveIntensity = built ? 0.32 : 0.2; o.material.transparent = ghost || o.userData.base.tr; o.material.opacity = ghost ? 0.15 : o.userData.base.op; }); pinFor[id].classList.toggle('diy', built); });
+let goal = null, camGoal = null;
+
+/* ---------- UI ---------- */
+const rowsEl = document.getElementById('rows'), info = document.getElementById('info');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function render() {
+  const L = ids();
+  const buyAll = L.reduce((a, id) => a + (id === 'edfa' && S.edfa === 'omit' ? 0 : part(id).buy), 0);
+  const total = L.reduce((a, id) => a + costOf(id), 0);
+  const weeks = L.reduce((a, id) => a + (isBuilt(id) ? part(id).diy.wk : 0), 0);
+  document.getElementById('total').textContent = money(total);
+  document.getElementById('allbuy').textContent = money(buyAll);
+  const sv = buyAll - total;
+  document.getElementById('saved').textContent = `${money(sv)} (${buyAll ? Math.round(sv / buyAll * 100) : 0}%)`;
+  document.getElementById('weeks').textContent = weeks ? `~${weeks} weeks` : 'none';
+  document.getElementById('meter').innerHTML = `<div style="width:${total / buyAll * 100}%;background:var(--bg)"></div><div style="width:${sv / buyAll * 100}%;background:var(--or)"></div>`;
+  rowsEl.innerHTML = L.map((id, i) => { const p = part(id), built = isBuilt(id), can = !!p.diy; const omit = id === 'edfa' && S.edfa === 'omit';
+    return `<tr class="part${S.sel === id ? ' sel' : ''}" data-id="${id}"><td><span class="num${built ? ' diy' : ''}">${i + 1}</span>${esc(p.n)}${omit ? ' <span class="muted">left out</span>' : ''}</td><td class="n hide-s">${p.buy ? money(p.buy) : '<span class="muted">borrowed</span>'}</td><td>${can ? `<input type="checkbox" class="chk" aria-label="Student builds ${esc(p.n)}" data-c="${id}" ${built ? 'checked' : ''}>` : '<span class="muted">buy</span>'}</td><td class="n">${id === 'dig' ? '<span class="muted">borrowed</span>' : money(costOf(id))}</td></tr>`; }).join('');
+  ['chip'].forEach(k => document.querySelectorAll(`#${k} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S[k])));
+  order.forEach(id => { pinFor[id].querySelector('span').textContent = part(id).n; pinFor[id].classList.toggle('sel', S.sel === id); });
+  tint(); renderInfo(); renderBOM(); updTour();
+}
+function renderInfo() {
+  const id = S.sel, p = part(id), built = isBuilt(id), i = ids().indexOf(id) + 1;
+  const omit = id === 'edfa' && S.edfa === 'omit';
+  info.innerHTML = `<h2>${i}. ${esc(p.n)}</h2><p class="what">${esc(p.what)}</p><p class="role">${esc(p.role)}</p>${specTable(id)}<dl class="kv"><dt>Spec</dt><dd>${esc(p.spec)}</dd>${p.links ? `<dt>Links</dt><dd>${p.links.map(([nm, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(nm)} ↗</a>`).join('<br>')}</dd>` : ''}<dt>Buy</dt><dd>${p.buy ? money(p.buy) : 'Borrowed'}</dd>${p.diy ? `<dt>Student build</dt><dd><b style="color:var(--or)">${money(p.diy.cost)}</b> in parts, ~${p.diy.wk} weeks. ${esc(p.diy.plan)}</dd><dt>Watch for</dt><dd>${esc(p.diy.risk)}</dd>` : `<dt>Build?</dt><dd>${esc(p.why)}</dd>`}<dt>Now</dt><dd>${omit ? 'Left out' : built ? 'Student build' : 'Buy'}: ${money(costOf(id))}</dd></dl><p class="dd"><a href="#part-${id}">Deep dive on this part: how it works, how to choose or build it ↓</a></p>`;
+}
+function select(id) { S.sel = id; if (helper) scene.remove(helper); helper = new THREE.BoxHelper(groups[id], 0xff4f00); scene.add(helper); goal = anchors[id].clone().setY(0.3); render(); }
+controls.target.set(0, 0, -1.6);
+rowsEl.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) { const id = c.dataset.c; c.checked ? S.build.add(id) : S.build.delete(id); render(); return; } const r = e.target.closest('tr[data-id]'); if (r) select(r.dataset.id); });
+['chip'].forEach(k => document.getElementById(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[k] = b.dataset.v; if (k === 'chip') { if (!chipOn()) { useChip = false; path = out; rpath = ret; } size(); select(chipOn() ? 'chip' : 'laser'); } else select('edfa'); }));
+document.getElementById('allon').addEventListener('click', () => { ALL.forEach(id => S.build.add(id)); render(); });
+document.getElementById('alloff').addEventListener('click', () => { S.build.clear(); S.edfa = 'buy'; render(); });
+document.addEventListener('click', e => { const b = e.target.closest('.show3d'); if (!b) return; const id = b.dataset.id; if (CHIP.some(c => c.id === id) && !chipOn()) { S.chip = 'on'; size(); } select(id); document.getElementById('fig').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'}); });
+const playBtn = document.getElementById('play');
+const setPlay = v => { S.play = v; playBtn.textContent = v ? 'Pause light' : 'Play light'; playBtn.setAttribute('aria-pressed', v); pulse.visible = echo.visible = v; };
+playBtn.addEventListener('click', () => setPlay(!S.play));
+setPlay(S.play);
+
+/* ---------- loop ---------- */
+const size = () => { const w = fig.clientWidth, h = fig.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; const a = w / h; camera.position.setLength((a > 1.3 ? 20 : 20 * 1.3 / a) * (chipOn() ? 1.18 : 1)); camera.updateProjectionMatrix(); };
+const ro = new ResizeObserver(size); ro.observe(fig); size();
+const tmp = new THREE.Vector3(), clock = new THREE.Clock();
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (goal) { controls.target.lerp(goal, 0.06); if (controls.target.distanceTo(goal) < 0.02) goal = null; }
+  if (camGoal) { camera.position.lerp(camGoal, 0.06); if (camera.position.distanceTo(camGoal) < 0.05) camGoal = null; }
+  controls.update();
+  if (S.play) {
+    tPulse += dt * 6; if (tPulse > totLen) { tPulse = 0; tEcho = 0; echoPath = rpath; echo.material.color.setHex(useChip ? 0xff3fa4 : 0xff8a4d); fbgs.forEach(d => d.material.emissiveIntensity = 1); useChip = chipOn() ? !useChip : false; path = useChip ? chipPath : out; rpath = useChip ? ret2 : ret; segLen = path.map(c => c.getLength()); totLen = segLen.reduce((a, b) => a + b, 0); pulse.material.color.setHex(useChip ? 0xff3fa4 : 0xff4f00); }
+    let d = tPulse, k = 0; while (k < path.length - 1 && d > segLen[k]) { d -= segLen[k]; k++; }
+    pulse.position.copy(path[k].getPointAt(Math.min(d / segLen[k], 1)));
+    if (tEcho >= 0) { tEcho += dt * 0.6; echo.position.copy(echoPath.getPointAt(Math.min(tEcho, 1))); echo.visible = true; if (tEcho > 1) { tEcho = -1; echo.visible = false; } } else echo.visible = false;
+    fbgs.forEach(f => { f.material.emissiveIntensity = Math.max(0.2, f.material.emissiveIntensity - dt * 1.2); });
+  }
+  renderer.render(scene, camera);
+  const w = fig.clientWidth, h = fig.clientHeight;
+  order.forEach(id => { tmp.copy(anchors[id]).project(camera); const el = pinFor[id]; const vis = tmp.z < 1; el.style.opacity = vis ? 1 : 0; el.style.left = `${(tmp.x + 1) / 2 * w}px`; el.style.top = `${(1 - tmp.y) / 2 * h}px`; el.style.zIndex = S.sel === id ? 3 : 1; });
+  requestAnimationFrame(frame);
+}
+/* ---------- guided tour + BOM ---------- */
+const TOUR = ['laser', 'tap', 'hcn', 'mzi', 'osw', 'edfa', 'filter', 'aom', 'circ', 'array', 'pr', 'dig', 'trig', 'pc', 'chip', 'pump', 'hv', 'preamp', 'loarm', 'bal', 'iq'];
+const tourIds = () => TOUR.filter(id => ids().includes(id));
+const SRC = 'Source and wavelength reference', PUL = 'Pulse path', RX = 'Receivers, timing and processing', CM = 'Chip mode (vibration)';
+const GRP = {laser: SRC, tap: SRC, hcn: SRC, mzi: SRC, osw: SRC, edfa: PUL, filter: PUL, aom: PUL, circ: PUL, array: 'Sensing fibre', pr: RX, dig: RX, trig: RX, pc: RX, chip: CM, pump: CM, hv: CM, preamp: CM, loarm: CM, bal: CM, iq: CM};
+const BL = {
+  laser_swept: {buy: [['Swept tunable laser, ≥ 12 nm mode-hop-free, trigger out, ≥ +5 dBm', 'Santec / Keysight / EXFO class, or OEM FBG swept source', 1, 15000, 'Often borrowable; quote OEM sources']]},
+  tap: {buy: [['1×2 wideband coupler, 90:10, 1550 ± 100 nm, FC/APC narrow key', 'Thorlabs TW1550R2A1', 1, 250, 'Estimate; check Thorlabs price', 'https://www.thorlabs.com/item/TW1550R2A1'], ['1×2 wideband coupler, 50:50, 1550 ± 100 nm, FC/APC narrow key', 'Thorlabs TW1550R5A1', 1, 250, 'Estimate; check Thorlabs price', 'https://www.thorlabs.com/item/TW1550R5A1']]},
+  hcn: {buy: [['HCN gas cell, H13C14N, 16.5 cm path, 25 Torr, 1525–1565 nm, FC/APC', 'Edmund Optics #72-200 (Wavelength References HCN-13-H(16.5)-25-FCAPC)', 1, 1435, 'Selected. C$1,435 at qty 1–4 on edmundoptics.ca; lead time: contact Edmund'], ['Amplified InGaAs detector, fibre-coupled', 'Thorlabs PDA class', 1, 550]],
+    diy: [['HCN gas cell, H13C14N, 16.5 cm path, 25 Torr, 1525–1565 nm, FC/APC', 'Edmund Optics #72-200 (Wavelength References HCN-13-H(16.5)-25-FCAPC)', 1, 1435, 'Selected. C$1,435 at qty 1–4 on edmundoptics.ca; lead time: contact Edmund'], ['Fibre-pigtailed InGaAs PIN photodiode', 'Any small-area pigtailed PIN', 1, 60], ['TIA parts: ADA4817-1, Rf 15 kΩ, Cf 5 pF, PCB, SMA, box', 'Digi-Key / Mouser', 1, 40, '~2 MHz bandwidth']]},
+  mzi: {buy: [['Fibre wavelength-reference etalon / interferometer', 'Commercial fibre etalon', 1, 1500, '25–100 GHz FSR; needs interpolation'], ['Amplified InGaAs detector, fibre-coupled', 'Thorlabs PDA class', 1, 500]],
+    diy: [['2×2 wideband coupler, 50:50, 1550 ± 100 nm, FC/APC narrow key', 'Thorlabs TW1550R5A2', 2, 100, 'Couplers 1 and 2; unit price is the original estimate, check Thorlabs', 'https://www.thorlabs.com/item/TW1550R5A2'], ['SMF-28 delay fibre (~1.6 m path difference) and patch cords', 'Stock', 1, 20], ['Photodiode + TIA parts, ~2 MHz', 'As HCN detector', 1, 100], ['Insulated aluminium box with foam', 'Machine shop / stock', 1, 30, 'Faraday-mirror Michelson upgrade extra']]},
+  osw: {buy: [['1×2 MEMS fibre switch, 1550 nm, FC/APC, with driver', 'Several vendors', 1, 700, 'Default state: swept laser'], ['Wideband 50/50 coupler, FC/APC (return splitter)', 'Stock', 1, 200]]},
+  edfa: {buy: [['C-band EDFA, ≥ +17 dBm CW, isolated, FC/APC', 'Thorlabs EDFA100P / Amonics class', 1, 8000, 'Class 3B output']],
+    diy: [['Erbium-doped fibre, ~5 m', 'Thorlabs M-series / nLIGHT Liekki Er', 1, 300, 'Cut back for gain at 1555 nm'], ['976 nm butterfly pump diode, 200–500 mW', 'Pigtailed, FBG-stabilised', 1, 900], ['Pump current driver + TEC', 'Commercial or student-built', 1, 500], ['980/1550 WDM', 'Stock', 1, 150], ['1550 nm isolator, FC/APC', 'Stock', 2, 150], ['1% tap with monitor photodiode', 'Stock', 2, 100], ['Enclosure, key interlock, Class 3B labels', 'Machine shop / stock', 1, 150]]},
+  filter: {buy: [['Thin-film band-pass filter, 1549–1561 nm, FC/APC', 'Custom thin-film, quote', 1, 1000, '> 30 dB out-of-band']]},
+  filter_chip: {buy: [['Thin-film band-pass filter, 1544–1562 nm, FC/APC', 'Custom thin-film, quote', 1, 1000, 'Passes chip line and sweep']]},
+  aom: {buy: [['Fibre-coupled 200 MHz AOM, ≥ 50 dB extinction', 'G&H Fiber-Q class; ≤ 5 ns rise for 2 m spacing', 1, 4000], ['AOM RF driver, TTL gate', 'Vendor-matched', 1, 2000]],
+    diy: [['Fibre-coupled 200 MHz AOM, ≥ 50 dB extinction', 'G&H Fiber-Q class; ≤ 5 ns rise for 2 m spacing', 1, 4000], ['PLL synthesiser board, 200 MHz, 10 MHz ref in', 'ADF4351 class', 1, 80], ['Absorptive RF switch, ≥ 35 dB isolation at 200 MHz', 'Mini-Circuits class', 2, 60, 'Two in series for ≥ 60 dB'], ['RF power amplifier, ~2 W at 200 MHz', 'Module', 1, 150], ['Heat sink, SMA cables, enclosure', 'Stock', 1, 50]]},
+  circ: {buy: [['3-port polarisation-insensitive circulator, 1550 nm, FC/APC', 'Newport F-CIR-15-P-FA class', 1, 1200, '> 50 dB 1 → 3 directivity']]},
+  array: {buy: [['Weak-FBG array: 500 m, 250 gratings at 2 m, −40 dB ±2 dB, 1555 nm, 0.3 nm FWHM', 'Draw-tower grating supplier, quote', 1, 5000, '≥ 50 m lead-in, FC/APC, λ map with delivery']]},
+  array_chip: {buy: [['Paired weak-FBG array: 250 sites at 2 m, 0.3 nm @ 1555 nm + 1 nm @ 1546 nm, −40 dB', 'Draw-tower grating supplier, quote', 1, 7000, 'Match D gratings to the chip wavelength']]},
+  pr: {buy: [['Fibre-input InGaAs photoreceiver, 200 MHz, DC-coupled', 'Menlo FPD510-F class', 1, 1500, 'NEP ≤ 10 pW/√Hz']],
+    diy: [['Pigtailed InGaAs PIN, ≤ 0.5 pF', 'Small-area PIN', 1, 150], ['OPA855 op-amps + passives', 'TI', 1, 40], ['4-layer PCB, two spins', 'JLCPCB / OSH Park class', 1, 200, 'Budget one respin'], ['Enclosure, SMA, regulators', 'Stock', 1, 60]]},
+  dig: {buy: [['Digitiser, ≥ 500 MSa/s, ≥ 12-bit, 3–4 ch, segmented, ext. trigger + 10 MHz ref', 'Borrowed scope or AlazarTech ATS9352', 1, 0, 'New: ~$10,000 (ATS9352)']]},
+  trig: {buy: [['Timing generator: FPGA board or digital delay generator, buffered 50 Ω outputs', 'Digilent Arty A7-100T + buffers, or lab DDG', 1, 500]],
+    diy: [['Level-shift / 50 Ω buffer board parts', 'Digi-Key / Mouser', 1, 60, 'Arty A7-100T reused from lab (else +$250)'], ['SMA cables and 50 Ω terminations', 'Stock', 1, 90]]},
+  pc: {buy: [['Host workstation + storage, Python/NumPy/SciPy, digitiser SDK', 'Existing lab workstation', 1, 2000, 'CPU only']]},
+  chip: {buy: [['Er:LN microdisk laser, 1546 nm, 322 Hz, on piezo coupling stage', 'Tao Lu group', 1, 0, 'Ask: packaging timeline, exact λ']]},
+  pump: {buy: [['976 nm pigtailed butterfly pump, ≥ 30 mW', 'Stock', 1, 900], ['Low-noise laser diode driver + TEC', 'Koheron CTL200 class', 1, 1500], ['980/1550 WDM', 'Stock', 1, 150], ['1550 nm isolator', 'Stock', 1, 150], ['Butterfly mount with TEC', 'Thorlabs LM14S2 class', 1, 300], ['Linear supplies / battery pack', 'Stock', 1, 600, 'No switching supplies nearby']],
+    diy: [['976 nm pigtailed butterfly pump, ≥ 30 mW', 'Stock', 1, 900], ['980/1550 WDM', 'Stock', 1, 150], ['1550 nm isolator', 'Stock', 1, 150], ['Butterfly mount', 'Stock', 1, 200], ['Libbrecht–Hall current source + TEC loop parts, PCB', 'Digi-Key / Mouser', 1, 300, 'ppm-level current noise']]},
+  hv: {buy: [['Low-noise ±300 V bias supply, < 0.5 mV noise, DAC set-point', 'Commercial, quote', 1, 2000]],
+    diy: [['Miniature HV DC-DC module, ±300 V', 'Module', 1, 180], ['HV film capacitors, 10 MΩ resistors, bleeders', 'Digi-Key / Mouser', 1, 60], ['DAC + microcontroller', 'Stock', 1, 40], ['Shielded, interlocked enclosure', 'Machine shop', 1, 120, 'Supervisor sign-off']]},
+  preamp: {buy: [['Low-noise pre-amp EDFA, ≥ 35 dB gain, NF ≤ 5 dB', 'Commercial, quote', 1, 8000]],
+    diy: [['Erbium-doped fibre, two stages', 'Thorlabs / nLIGHT', 1, 300], ['976 nm butterfly pump diode', 'Stock', 1, 900], ['Pump current driver + TEC', 'Commercial or student-built', 1, 500], ['980/1550 WDM', 'Stock', 2, 150], ['1550 nm isolator (input, mid-stage, output)', 'Stock', 3, 150], ['Enclosure', 'Stock', 1, 50]]},
+  loarm: {buy: [['90/10 fused coupler, FC/APC', 'Stock', 1, 200], ['Fibre Fabry–Pérot tunable filter, few-GHz BW at 1546 nm', 'Luna FFP-TF2', 1, 2000], ['Variable optical attenuator', 'Stock', 1, 400], ['3-paddle polarisation controller', 'Thorlabs FPC class', 1, 500]]},
+  bal: {buy: [['Balanced InGaAs detector, 400 MHz', 'Thorlabs PDB470C', 1, 2500], ['2×2 50/50 coupler, FC/APC', 'Stock', 1, 300]],
+    diy: [['Matched InGaAs PIN pair (same lot)', 'Stock', 1, 300], ['OPA855 + passives', 'TI', 1, 40], ['4-layer PCB, two spins', 'JLCPCB / OSH Park class', 1, 200], ['2×2 50/50 coupler, FC/APC', 'Stock', 1, 200], ['Enclosure, SMA', 'Stock', 1, 60, 'Match fibre leads to a few cm']]},
+  iq: {buy: [['I/Q demodulator evaluation board, 200 MHz RF, 400 MHz LO', 'ADI EVAL-ADL5387', 1, 300], ['Baseband low-pass filters, SMA cables', 'Mini-Circuits class', 1, 100]]}
+};
+const KIT = [['Laser-safety eyewear, 980 + 1550 nm', 'Thorlabs / Laservision class', 3, 300], ['Fibre inspection scope + cleaning kit', 'Stock', 1, 900], ['FC/APC patch cords, mating sleeves, adapters', 'Stock', 1, 800], ['Fixed attenuators and angled terminators', 'Stock', 1, 500], ['Optical power meter with InGaAs head', 'Thorlabs PM100 class', 1, 1000]];
+const TAGC = {'Student build': 'r', 'Buy': 'k', 'Borrowed': 'c', 'Collaboration': 'c', 'Left out': 'x'};
+const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function specTable(id) { const h = Array.from(document.querySelectorAll(`#part-${id} h5`)).find(x => x.textContent.trim() === 'Specs that matter'); const t = h && h.nextElementSibling; return t ? `<h3 class="ish">Specs that matter, and why</h3>${t.outerHTML}` : ''; }
+function bomFor(id) {
+  if (id === 'edfa' && S.edfa === 'omit') return {src: 'Left out', items: []};
+  const key = id === 'laser' ? 'laser_' + S.route : (chipOn() && BL[id + '_chip'] ? id + '_chip' : id);
+  const b = BL[key], built = isBuilt(id);
+  return {src: built ? 'Student build' : id === 'dig' ? 'Borrowed' : id === 'chip' ? 'Collaboration' : 'Buy', items: built ? b.diy : b.buy};
+}
+let BOMX = [];
+function renderBOM() {
+  const body = document.getElementById('bomrows'); if (!body) return;
+  const kitOn = document.getElementById('bkit').checked, pct = +document.getElementById('bcont').value;
+  let n = 0, sub = 0, kit = 0, nb = 0, wk = 0, g0 = '', h = '';
+  BOMX = [];
+  const head = (id, pin, name, src, tot) => `<tr class="ph"><td colspan="5">${pin ? `<span class="num${src === 'Student build' ? ' diy' : ''}">${pin}</span>` : ''}${esc(name)} <b class="tag ${TAGC[src]}">${src}</b></td><td class="n">${money(tot)}</td><td class="hide-s">${id ? `<a href="#part-${id}">details</a>` : ''}</td></tr>`;
+  const line = (grp, pname, [it, sup, q, u, note, url], src) => { n++; BOMX.push([n, grp, pname, it, sup, q, u, q * u, src, (note || '') + (url ? ` ${url}` : '')]); return `<tr><td class="n muted">${n}</td><td>${esc(it)}</td><td class="hide-s muted">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(sup)} ↗</a>` : esc(sup)}</td><td class="n">${q}</td><td class="n">${u ? money(u) : (src === 'Collaboration' ? '—' : 'borrowed')}</td><td class="n">${money(q * u)}</td><td class="hide-s muted">${esc(note || '')}</td></tr>`; };
+  tourIds().forEach(id => {
+    const p = part(id), {src, items} = bomFor(id), pt = items.reduce((a, r) => a + r[2] * r[3], 0);
+    sub += pt; if (src === 'Student build') { nb++; wk += p.diy.wk; }
+    if (GRP[id] !== g0) { g0 = GRP[id]; h += `<tr class="grp"><td colspan="7">${esc(g0)}</td></tr>`; }
+    h += head(id, ALL.indexOf(id) + 1, p.n, src, pt);
+    if (!items.length) h += `<tr><td></td><td colspan="6" class="muted">Not fitted. On 500 m the laser alone gives ~8 dB single-shot SNR; average ~10× more pulses to recover it.</td></tr>`;
+    items.forEach(r => { h += line(g0, p.n, r, src); });
+  });
+  if (kitOn) { const g = 'Bench, safety and patching'; kit = KIT.reduce((a, r) => a + r[2] * r[3], 0); h += `<tr class="grp"><td colspan="7">${g}</td></tr>` + head('', 0, 'Bench kit (same as BOTDR plan)', 'Buy', kit); KIT.forEach(r => { h += line(g, 'Bench kit', r, 'Buy'); }); }
+  const cont = Math.round((sub + kit) * pct), grand = sub + kit + cont;
+  body.innerHTML = h;
+  BOMX.push(['', '', '', 'Parts subtotal', '', '', '', sub, '', ''], ['', '', '', 'Bench kit', '', '', '', kit, '', ''], ['', '', '', `Contingency ${Math.round(pct * 100)}%`, '', '', '', cont, '', ''], ['', '', '', 'Grand total (CAD, estimates)', '', '', '', grand, '', '']);
+  const cfg = `${chipOn() ? 'Static + vibration (Dr. Lu’s chip)' : 'Static only'} · swept laser · EDFA ${S.edfa === 'buy' ? 'bought' : S.edfa === 'build' ? 'student build' : 'left out'} · ${nb} student builds, ~${wk} weeks`;
+  document.getElementById('bomcfg').textContent = cfg;
+  document.getElementById('bomsum').innerHTML = `<div><small>Parts (matches the readout)</small><b>${money(sub)}</b></div><div><small>Bench kit</small><b>${money(kit)}</b></div><div><small>Contingency</small><b>${money(cont)}</b></div><div class="gt"><small>Grand total</small><b>${money(grand)}</b></div><div><small>Lines</small><b>${n}</b></div>`;
+}
+const csvq = v => { const s = String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const BH = ['Line', 'Subsystem', 'Part', 'Item', 'Supplier / class', 'Qty', 'Unit CAD', 'Extended CAD', 'Source', 'Notes'];
+document.getElementById('bkit').addEventListener('change', renderBOM);
+document.getElementById('bcont').addEventListener('change', renderBOM);
+const copyBtn = (bid, label, fn) => document.getElementById(bid).addEventListener('click', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(fn()); b.textContent = 'Copied'; } catch (err) { b.textContent = 'Copy was blocked'; } setTimeout(() => { b.textContent = label; }, 2200); });
+copyBtn('bcopy', 'Copy for a spreadsheet', () => [BH].concat(BOMX).map(r => r.join('\t')).join('\n'));
+copyBtn('bcsv', 'Copy as CSV', () => [BH].concat(BOMX).map(r => r.map(csvq).join(',')).join('\n'));
+function updTour() {
+  const L = tourIds(), k = L.indexOf(S.sel);
+  document.getElementById('tpos').textContent = k < 0 ? '' : `Stop ${k + 1} of ${L.length}, signal-path order${k < L.length - 1 ? ' · next: ' + part(L[k + 1]).n : ' · last part'}`;
+  document.getElementById('tnext').textContent = k === L.length - 1 ? 'Bill of materials ↓' : 'Next part →';
+  document.getElementById('tprev').disabled = k <= 0;
+}
+const fly = dist => { const dir = camera.position.clone().sub(controls.target).normalize(); camGoal = goal.clone().add(dir.multiplyScalar(dist)); };
+const step = d => { const L = tourIds(); let k = L.indexOf(S.sel); if (d > 0 && k === L.length - 1) { document.getElementById('bom').scrollIntoView({behavior: smooth()}); return; } k = k < 0 ? 0 : Math.max(0, Math.min(L.length - 1, k + d)); select(L[k]); fly(9.5); };
+document.getElementById('tprev').addEventListener('click', () => step(-1));
+document.getElementById('tnext').addEventListener('click', () => step(1));
+document.getElementById('tstart').addEventListener('click', () => { select(tourIds()[0]); fly(9.5); });
+document.getElementById('tover').addEventListener('click', () => { goal = V(0, 0, -1.6); const a = fig.clientWidth / fig.clientHeight; fly((a > 1.3 ? 20 : 20 * 1.3 / a) * (chipOn() ? 1.18 : 1)); });
+document.querySelector('.stage').addEventListener('keydown', e => { if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } });
+fig.tabIndex = 0; fig.setAttribute('aria-label', '3D bench: arrow keys step through the parts');
+controls.addEventListener('start', () => { camGoal = null; });
+select('chip');
+frame();
+}
+</script>
+</body>
+</html>
