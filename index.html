@@ -517,13 +517,13 @@ table.bomt td a{color:var(--ink);text-decoration-color:var(--or);text-underline-
 </tbody></table></div>
 <h3 class="sub">Basic Timeline</h3>
 <div class="scroll"><table class="stack">
-<thead><tr><th>Weeks</th><th>Optics and fibre</th><th>Electronics and FPGA</th><th>Signal processing</th></tr></thead>
+<thead><tr><th>Weeks</th><th>Phase</th><th>What happens</th><th>Done when</th></tr></thead>
 <tbody>
-<tr><td>1–2</td><td>Laser-safety training; order the array, AOM, laser, EDFA, HCN cell</td><td>Receiver schematic; Arty board bring-up</td><td>Simulator with known shifts, shadowing and noise</td></tr>
-<tr><td>3–6</td><td>Bench layout; sweep reference built and tested on the HCN lines</td><td>Receiver board out and back; FPGA timing outputs on a scope</td><td>Pipeline recovers simulated shifts</td></tr>
-<tr><td>6–10</td><td>AOM pulse shape and extinction; first traces on a short test fibre</td><td>AOM RF driver into a 50 Ω load, then the AOM</td><td>Wavelength tagging from recorded fringe and HCN traces</td></tr>
-<tr><td>10–16</td><td>Array arrives: slot map, first sweep, heat one grating</td><td>Timing locked to the digitiser; receiver respin if needed</td><td>First static result; accuracy against the budget</td></tr>
-<tr><td>16+</td><td>Calibration, 72 h stability; chip-mode optics</td><td>Chip-mode drivers</td><td>Calibration fits; phase processing for chip mode</td></tr>
+<tr><td>1–2</td><td>Start-up and orders</td><td>Laser-safety training; order the grating array, AOM, swept laser, EDFA and HCN cell; set up the simulator</td><td>Orders placed; simulator runs</td></tr>
+<tr><td>3–6</td><td>Subsystem builds</td><td>Sweep reference interferometer, photoreceiver board, FPGA timing; processing pipeline on simulated data</td><td>Each part tested on its own; pipeline recovers simulated shifts</td></tr>
+<tr><td>6–10</td><td>Pulse path and first traces</td><td>AOM and RF driver brought up; pulses on a short test fibre; wavelength tagging from the HCN cell and interferometer</td><td>Clean 10 ns pulses; wavelength axis within 0.5 pm</td></tr>
+<tr><td>10–16</td><td>First result on the array</td><td>Array arrives; slot map, first full sweep, heat one grating</td><td>Its peak moves ~10 pm per °C and no other does</td></tr>
+<tr><td>16+</td><td>Calibration and chip mode</td><td>Strain and temperature calibration, 72 h stability run; then the chip-mode parts</td><td>Accuracy checked against the budget; vibration mode started</td></tr>
 </tbody></table></div>
 <h3 class="sub">Support outside the team</h3>
 <ul><li><b>Lab or departmental laser-safety officer:</b> the EDFA output is Class 3B.</li><li><b>Machine shop:</b> the insulated interferometer box, enclosures, the high-voltage box with its interlock.</li><li><b>Grating-array supplier:</b> quote and lead time; order in week 1.</li><li><b>Whoever lends the digitiser:</b> the budget assumes a borrowed scope with segmented memory.</li></ul>
